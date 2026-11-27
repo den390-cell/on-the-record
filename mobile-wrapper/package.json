@@ -1,0 +1,20 @@
+{
+  "name": "on-the-record-mobile-wrapper",
+  "version": "0.20.4",
+  "private": true,
+  "description": "Capacitor Android wrapper for the On The Record web app",
+  "scripts": {
+    "android:add": "cap add android",
+    "sync": "cap sync android",
+    "open:android": "cap open android",
+    "build:android": "cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "on-the-record-songbook",
+  "version": "0.47.0",
+  "private": true,
+  "description": "On The Record Japanese music karaoke songbook",
+  "scripts": {
+    "check": "node scripts/check-release.js",
+    "audit:theme": "node scripts/audit-theme.js"
+  }
+}
