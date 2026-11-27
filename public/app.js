@@ -419,9 +419,9 @@
     const list = getHistory();
     list.unshift(entry);
     write(KEY.history, list.slice(0, 1000));
-    if (extra && (extra.score !== '' || extra.memo)) {
+    if (extra && (extra.score !== '' || extra.memo || extra.feedback)) {
       const n = notes();
-      n[entry.eventKey] = { score: extra.score === '' ? null : Number(extra.score), feedback: '', memo: extra.memo || '' };
+      n[entry.eventKey] = { score: extra.score === '' ? null : Number(extra.score), feedback: extra.feedback || '', memo: extra.memo || '' };
       write(KEY.notes, n);
     }
     cloud.activity(entry);
@@ -464,6 +464,7 @@
       </button>
       <span class="nb-tj">TJ ${esc(tjOf(s))}</span>
       <span class="nb-key">${esc(keyText(s.id))}</span>
+      ${songMemos(s.id).some((o) => o.x.memo || o.x.feedback) ? `<button type="button" class="nb-memo" data-memo="${esc(s.id)}" aria-label="메모 있어요">📝<span class="t"> 메모 있어요</span></button>` : ''}
       <button type="button" class="btn primary pill small" data-sung="${esc(s.id)}">불렀어요</button>
       <button type="button" class="nb-skip" data-unqueue="${esc(s.id)}" aria-label="대기에서 빼기">✕</button>`;
   }
@@ -477,10 +478,11 @@
         <h2 id="sungTitle">불렀어요 · ${esc(s.title)}</h2>
         <span class="muted" style="font-size:14px;margin-top:-8px">TJ ${esc(tjOf(s))} · ${esc(keyText(s.id))}</span>
         <label>점수 (비워도 돼요)<input name="score" type="number" inputmode="numeric" min="0" max="100" placeholder="예: 92"></label>
+        <div><span class="field-label">오늘 어땠나요? (여러 개 골라도 돼요)</span><div class="chips fb-pick">${FEEDBACKS.map((x) => `<button type="button" class="chip" aria-pressed="false" data-fbpick="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
         <label>메모<textarea name="memo" maxlength="300" placeholder="후렴 안정적, 키 −1이 편했음…"></textarea></label>
         <div class="s-actions">
           <button class="btn ghost" value="cancel" type="submit">닫기</button>
-          <button class="btn primary" value="save" type="submit">일기장에 남기기</button>
+          <button class="btn primary" value="save" type="submit">일지에 남기기</button>
         </div>
       </form>`;
     dlg.onclose = () => {
@@ -488,15 +490,35 @@
       const f = dlg.querySelector('form');
       let score = String(f.score.value || '').trim();
       if (score !== '') score = String(Math.max(0, Math.min(100, Math.round(Number(score) || 0))));
-      addHistory(id, 'sung', { score, memo: String(f.memo.value || '').trim().slice(0, 300) });
+      const feedback = [...dlg.querySelectorAll('[data-fbpick][aria-pressed=true]')].map((b) => b.dataset.fbpick).join(', ');
+      const before = songMemos(id).map((o) => o.x.score).filter(Number.isFinite);
+      const times = getHistory().filter((e) => e.type === 'sung' && e.id === id).length + 1;
+      addHistory(id, 'sung', { score, feedback, memo: String(f.memo.value || '').trim().slice(0, 300) });
       removeQueue(id);
-      checkMissionAfterSung(s);
-      toast('일기장에 남겼어요');
       render();
+      showFeedback(s, score === '' ? null : Number(score), before, times);
+      checkMissionAfterSung(s);
     };
     dlg.returnValue = '';
     dlg.showModal();
     setTimeout(() => dlg.querySelector('input[name=score]').focus(), 30);
+  }
+
+  // 부르고 나면 바로 돌려주는 한마디 (지난 점수와 비교)
+  function showFeedback(s, score, before, times) {
+    const best = before.length ? Math.max(...before) : null, last = before.length ? before[0] : null;
+    let big = '', small = '';
+    if (score != null && best != null && score > best) { big = `🏆 최고 점수 경신! ${score}점`; small = `지금까지 최고는 ${best}점이었어요`; }
+    else if (score != null && last != null && score > last) { big = `📈 지난번보다 +${score - last}점`; small = `지난번 ${last}점 → 오늘 ${score}점`; }
+    else if (score != null && last != null && score < last) { big = `💪 지난번보다 ${score - last}점`; small = '메모를 보고 다음에 다시 도전해 봐요'; }
+    else if (score != null && last != null) { big = `🎯 지난번과 같은 ${score}점`; small = '안정적이에요'; }
+    else if (times === 1) { big = '🎉 이 곡 첫 기록이에요'; small = score != null ? `첫 점수 ${score}점` : '다음엔 점수도 남겨 보세요'; }
+    else { big = `🎤 이 곡 ${times}번째`; small = '일지에 남겼어요'; }
+    if (times > 1 && !small.includes('번째')) small += ` · ${times}번째로 불렀어요`;
+    const el = document.createElement('div'); el.className = 'fb-card'; el.setAttribute('role', 'status');
+    el.innerHTML = `<strong>${esc(big)}</strong><span>${esc(small)}</span><span class="fb-song">${esc(s.title)}</span>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 3200); setTimeout(() => el.remove(), 3700);
   }
 
   // ---------- 랜덤 미션 (이 기기에 저장) ----------
@@ -554,62 +576,147 @@
     return best < 0 ? '🌱 새싹 티어' : TIER_NAMES[best] + ' 티어';
   }
 
+  // ---------- 신곡 (곡 관리에서 넣은 뒤 2주 동안) ----------
+  // 예전 곡을 한꺼번에 옮긴 시각(2026-11-27) 이전에 들어온 곡은 신곡이 아니에요.
+  const NEW_SINCE = '2026-11-27T16:00:00Z', NEW_DAYS = 14;
+  const isNew = (s) => !!(s && s.created && Date.parse(s.created) > Date.parse(NEW_SINCE) && Date.now() - Date.parse(s.created) < NEW_DAYS * 864e5);
+  const newBadge = (s) => isNew(s) ? '<span class="new-badge">NEW</span>' : '';
+  const newSongs = () => SONGS.filter(isNew).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+
+  // ---------- 곡마다 남긴 메모 ----------
+  const FEEDBACKS = ['음정 좋음', '박자 좋음', '고음 시원', '감정 잘 실림', '고음 아쉬움', '가사 헷갈림', '키 높음', '키 낮음', '숨이 참'];
+  function songMemos(id) {
+    const n = notes();
+    return getHistory().filter((e) => e.type === 'sung' && e.id === id)
+      .map((e) => ({ e, x: n[noteKey(e)] }))
+      .filter((o) => o.x && (o.x.memo || o.x.feedback || Number.isFinite(o.x.score)));
+  }
+  const fbChips = (fb) => String(fb || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => `<span class="fb${/아쉬움|헷갈림|높음|낮음|참/.test(x) ? ' bad' : ''}">${esc(x)}</span>`).join('');
+  function memoListHTML(list, max = 20) {
+    return list.slice(0, max).map(({ e, x }) => `
+      <div class="memo-item">
+        <div class="memo-top"><span>${esc(dayLabel(e.date))}</span>${Number.isFinite(x.score) ? `<strong>${x.score}점</strong>` : ''}</div>
+        ${x.feedback ? `<div class="fbs">${fbChips(x.feedback)}</div>` : ''}
+        ${x.memo ? `<p>${esc(x.memo)}</p>` : ''}
+      </div>`).join('');
+  }
+  function openMemoSheet(id) {
+    const s = BY_ID.get(id); if (!s) return;
+    const dlg = $('#sheet');
+    dlg.innerHTML = `<form method="dialog"><h2>📝 지난 메모 · ${esc(s.title)}</h2><span class="muted" style="font-size:14px;margin-top:-8px">TJ ${esc(tjOf(s))} · ${esc(keyText(s.id))}${mySkill(id) ? ' · ' + esc(mySkill(id)) : ''}</span><div class="memo-list">${memoListHTML(songMemos(id), 5)}</div><div class="s-actions"><button class="btn primary" value="ok">확인</button></div></form>`;
+    dlg.onclose = null; dlg.returnValue = ''; dlg.showModal();
+  }
+
+  // ---------- 맞춤 뽑기 (내 목소리에 맞는 곡) ----------
+  // 곡마다 음역대 정보는 없어서, 내가 남긴 기록으로 "편하게 부를 수 있는 곡"을 골라요.
+  function fitPool() {
+    const keys = read(KEY.songKeys, {}) || {}, n = notes(), best = new Map();
+    getHistory().forEach((e) => { const x = e.type === 'sung' && n[noteKey(e)]; if (x && Number.isFinite(x.score)) best.set(e.id, Math.max(best.get(e.id) || 0, x.score)); });
+    const why = { skill: 0, key: 0, score: 0 };
+    const pool = SONGS.filter((s) => {
+      const a = ['가능', '도전가능'].includes(mySkill(s.id)), b = !!keys[s.id], c = (best.get(s.id) || 0) >= 85;
+      if (a) why.skill++; if (b) why.key++; if (c) why.score++;
+      return a || b || c;
+    });
+    return { pool, why };
+  }
+
   // ---------- 화면: 뽑기 ----------
-  let lastPick = null;
+  let lastPick = null, lastFit = null, pickSlide = 0;
+  // 최근에 뽑은 곡은 다시 안 나오게 (설정에서 끌 수 있어요)
+  function freshOnly(pool, on) {
+    if (!on || pool.length < 3) return pool;
+    const recent = new Set(getHistory().filter((e) => e.type === 'picked').slice(0, Math.min(30, Math.floor(pool.length / 2))).map((e) => e.id));
+    const rest = pool.filter((s) => !recent.has(s.id));
+    return rest.length ? rest : pool;
+  }
   function pickPool(set) {
     const f = favs();
     return SONGS.filter((s) => (!set.genres.length || s.genre.some((g) => set.genres.includes(g)))
       && (!set.skills.length || set.skills.includes(mySkill(s.id)))
       && (!set.favOnly || f.has(s.id)));
   }
-  function doPick() {
+  function doPick(fit) {
     const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
-    const pool = pickPool(set);
-    if (!pool.length) { toast('조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
+    const base = fit ? fitPool().pool : pickPool(set);
+    if (!base.length) { toast(fit ? '아직 맞춤 곡이 없어요. 숙련도나 키를 남겨 보세요' : '조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
+    const pool = freshOnly(base, set.noRepeat !== false);
+    const prev = fit ? lastFit : lastPick;
     let s = pool[Math.floor(Math.random() * pool.length)];
-    if (pool.length > 1 && lastPick && s.id === lastPick) s = pool[(pool.indexOf(s) + 1) % pool.length];
-    lastPick = s.id;
+    if (pool.length > 1 && prev && s.id === prev) s = pool[(pool.indexOf(s) + 1) % pool.length];
+    if (fit) lastFit = s.id; else lastPick = s.id;
+    pickSlide = fit ? 1 : 0;
     addHistory(s.id, 'picked');
     render();
-    const c = $('.pick-card .cover'); if (c) c.classList.add('spin');
+    const c = $(`.pick-card[data-slide="${pickSlide}"] .cover`); if (c) c.classList.add('spin');
   }
   function viewPick() {
     const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
     const pool = pickPool(set);
-    const s = BY_ID.get(lastPick) || null;
+    const fit = fitPool();
     const m = missionState();
     const chip = (on, attr, label) => `<button type="button" class="chip" aria-pressed="${on}" ${attr}>${esc(label)}</button>`;
-    const card = s ? `
-      <section class="card pick-card" aria-live="polite">
+    const result = (s, slide, again) => {
+      const memo = songMemos(s.id).find((o) => o.x.memo || o.x.feedback);
+      return `
+      <section class="card pick-card" data-slide="${slide}" aria-live="polite">
+        <span class="slide-label">${slide ? '맞춤 뽑기' : '한 곡 뽑기'}</span>
         ${coverHTML(s)}
-        <h2>${esc(s.title)}</h2>
+        <h2>${esc(s.title)}${newBadge(s)}</h2>
         <span class="artist">${esc(s.artist)}</span>
         <span class="tj"><small>TJ</small>${esc(tjOf(s))}</span>
         <span class="tags">${esc([s.genre.join(' · '), mySkill(s.id), keyText(s.id)].filter(Boolean).join('  ·  '))}</span>
+        ${memo ? `<button type="button" class="memo-peek" data-memo="${esc(s.id)}"><b>📝 메모가 있어요</b><span>${esc(memo.x.memo || memo.x.feedback)}</span></button>` : ''}
         <div class="pick-actions">
-          <button type="button" class="btn primary wide" data-act="pick">다시 뽑기</button>
+          <button type="button" class="btn primary wide" data-act="${again}">다시 뽑기</button>
           <button type="button" class="btn" data-queue="${esc(s.id)}">다음에 부를 곡</button>
           <button type="button" class="btn" data-sung="${esc(s.id)}">불렀어요</button>
           <a class="btn ghost wide" href="#/song/${esc(s.id)}" style="height:40px;font-size:14px">곡 정보 보기 ›</a>
         </div>
-      </section>` : `
-      <section class="card pick-card">
-        <span class="cover" style="width:168px;height:168px;background:#27272D;font-size:48px" aria-hidden="true">?</span>
+      </section>`;
+    };
+    const s0 = BY_ID.get(lastPick), s1 = BY_ID.get(lastFit);
+    const slide0 = s0 ? result(s0, 0, 'pick') : `
+      <section class="card pick-card" data-slide="0">
+        <span class="slide-label">한 곡 뽑기</span>
+        <span class="cover" style="width:168px;height:168px;background:var(--card2);font-size:48px" aria-hidden="true">?</span>
         <h2>오늘 뭐 부르지?</h2>
         <span class="artist">${pool.length.toLocaleString()}곡 중에서 하나를 골라 드려요</span>
         <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick">한 곡 뽑기</button></div>
+        <span class="swipe-hint">옆으로 넘기면 맞춤 뽑기 ›</span>
       </section>`;
+    const slide1 = s1 ? result(s1, 1, 'pick-fit') : `
+      <section class="card pick-card" data-slide="1">
+        <span class="slide-label">맞춤 뽑기</span>
+        <span class="cover fit-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">🎤</span>
+        <h2>내 목소리에 맞는 곡</h2>
+        <span class="artist">내가 편하게 부른 곡 ${fit.pool.length.toLocaleString()}곡 중에서 골라요</span>
+        <div class="fit-why"><span>숙련도 가능·도전가능 <b>${fit.why.skill}</b></span><span>키 저장 <b>${fit.why.key}</b></span><span>85점 이상 <b>${fit.why.score}</b></span></div>
+        <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick-fit" ${fit.pool.length ? '' : 'disabled'}>맞춤으로 뽑기</button></div>
+        ${fit.pool.length ? '' : '<span class="swipe-hint">곡 정보에서 숙련도나 키를 남기면 여기 모여요</span>'}
+      </section>`;
+    const card = `
+      <div class="pick-swipe-wrap">
+        <div class="pick-swipe" id="pickSwipe" data-start="${pickSlide}">${slide0}${slide1}</div>
+        <div class="dots" role="tablist" aria-label="뽑기 종류"><button type="button" data-slide-to="0" aria-label="한 곡 뽑기" class="${pickSlide === 0 ? 'on' : ''}"></button><button type="button" data-slide-to="1" aria-label="맞춤 뽑기" class="${pickSlide === 1 ? 'on' : ''}"></button></div>
+      </div>`;
+    const ns = newSongs();
+    const newStrip = ns.length ? `
+      <section class="card new-strip" aria-label="신곡">
+        <div class="ns-head"><span class="section-title" style="margin:0">신곡 <span class="new-badge">NEW</span></span><span class="muted" style="font-size:13px">넣은 지 2주 안 된 곡 ${ns.length}곡</span></div>
+        <div class="ns-row">${ns.slice(0, 12).map((x) => `<a href="#/song/${esc(x.id)}" class="ns-item">${coverHTML(x)}<span class="t">${esc(x.title)}</span><span class="a">${esc(x.artist)}</span></a>`).join('')}</div>
+      </section>` : '';
     return `
       ${document.documentElement.dataset.photo ? `<section class="hero" aria-label="내 사진"><div class="page-head"><h1>메인</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div><a class="hero-edit" href="#/me">사진 바꾸기</a></section>` : `<div class="page-head"><h1>메인</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div>`}
       <div class="pick-grid">
-        ${card}
+        <div class="stack">${card}${newStrip}</div>
         <div class="stack">
           <section class="card filter-row" aria-label="뽑기 조건">
             <span class="label">장르</span>
             <div class="chips">${chip(!set.genres.length, 'data-pg=""', '전체')}${allGenres().map((g) => chip(set.genres.includes(g), `data-pg="${esc(g)}"`, g)).join('')}</div>
             <span class="label">내 숙련도</span>
             <div class="chips">${chip(!set.skills.length, 'data-ps=""', '전체')}${SKILLS.map((k) => chip(set.skills.includes(k), `data-ps="${esc(k)}"`, k)).join('')}</div>
-            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '★ 책갈피 곡만')}</div>
+            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '★ 책갈피 곡만')}${chip(set.noRepeat !== false, 'data-pr="1"', '🔁 최근 뽑은 곡 빼기')}</div>
           </section>
           <section class="card mission" aria-label="랜덤 미션">
             <div class="m-text"><span>오늘의 미션 · 지금까지 ${m.done || 0}번 성공</span><strong>${esc(m.current.text)}</strong></div>
@@ -624,7 +731,7 @@
   const book = { q: '', genre: '', skill: '', sort: 'title', limit: 60 };
   function bookList() {
     const q = norm(book.q);
-    let list = SONGS.filter((s) => (!book.genre || (book.genre === '★' ? favs().has(s.id) : s.genre.includes(book.genre))) && (!book.skill || mySkill(s.id) === book.skill) && (!q || s._q.includes(q)));
+    let list = SONGS.filter((s) => (!book.genre || (book.genre === '★' ? favs().has(s.id) : book.genre === 'NEW' ? isNew(s) : s.genre.includes(book.genre))) && (!book.skill || mySkill(s.id) === book.skill) && (!q || s._q.includes(q)));
     const cmp = { title: (a, b) => a.title.localeCompare(b.title, 'ko'), artist: (a, b) => a.artist.localeCompare(b.artist, 'ko') || a.title.localeCompare(b.title, 'ko'), tj: (a, b) => (Number(a.tj) || 0) - (Number(b.tj) || 0), recent: (a, b) => String(b.created).localeCompare(String(a.created)) }[book.sort];
     return list.slice().sort(cmp);
   }
@@ -633,7 +740,7 @@
     return list.slice(0, book.limit).map((s) => `
       <a class="row" href="#/song/${esc(s.id)}">
         ${coverHTML(s)}
-        <span class="meta"><span class="title">${esc(s.title)}</span><span class="artist">${esc(s.artist)}</span><span class="genre">${esc(s.genre.join(' · '))}</span></span>
+        <span class="meta"><span class="title">${esc(s.title)}${newBadge(s)}</span><span class="artist">${esc(s.artist)}</span><span class="genre">${esc(s.genre.join(' · '))}</span></span>
         <span class="tj">${esc(tjOf(s))}</span>
         <button type="button" class="star" data-fav="${esc(s.id)}" aria-pressed="${f.has(s.id)}" aria-label="책갈피">${f.has(s.id) ? '★' : '☆'}</button>
       </a>`).join('');
@@ -645,7 +752,7 @@
       <div class="page-head"><h1>앨범</h1><span class="sub">${SONGS.length.toLocaleString()}곡</span></div>
       <label class="sr-only" for="bookSearch">제목, 가수, 번호로 찾기</label>
       <input id="bookSearch" class="search" type="search" placeholder="제목, 가수, TJ 번호로 찾기" value="${esc(book.q)}" autocomplete="off" enterkeyhint="search">
-      <div class="chips scroll">${chip('', '전체')}${chip('★', '★ 책갈피')}${allGenres().map((g) => chip(g, g)).join('')}</div>
+      <div class="chips scroll">${chip('', '전체')}${newSongs().length ? chip('NEW', `NEW 신곡 ${newSongs().length}`) : ''}${chip('★', '★ 책갈피')}${allGenres().map((g) => chip(g, g)).join('')}</div>
       <div class="book-bar">
         <span class="count" id="bookCount">${list.length.toLocaleString()}곡</span>
         <label class="sr-only" for="bookSkill">내 숙련도</label>
@@ -688,7 +795,7 @@
       <div class="song-layout">
         <div class="song-top">
           ${coverHTML(s)}
-          <h1>${esc(s.title)}</h1>
+          <h1>${esc(s.title)}${newBadge(s)}</h1>
           <span class="artist">${esc(s.artist)}</span>
           <div class="big-tj"><small>TJ</small><span class="tj">${esc(tjOf(s))}</span></div>
         </div>
@@ -707,6 +814,10 @@
             <p class="section-title" style="display:flex;justify-content:space-between">내 숙련도<span class="muted" style="font-weight:500;font-size:13px">나만 보이는 값이에요</span></p>
             <div class="chips">${SKILLS.map((v) => `<button type="button" class="chip" aria-pressed="${mySkill(id) === v}" data-skill="${esc(v)}">${v}</button>`).join('')}</div>
           </section>
+          <section class="card">
+            <p class="section-title" style="display:flex;justify-content:space-between">내 메모<span class="muted" style="font-weight:500;font-size:13px">${sung.length ? `${sung.length}번 부름${scores.length ? ` · 최고 ${Math.max(...scores)}점` : ''}` : '아직 안 불러 봤어요'}</span></p>
+            ${(() => { const ms = songMemos(id); return ms.length ? `<div class="memo-list">${memoListHTML(ms)}</div>` : '<p class="muted" style="margin:0;font-size:14px">‘불렀어요’를 누르고 점수나 메모를 남기면 여기에 모여요. 다음에 이 곡을 부를 때 다시 보여 드려요.</p>'; })()}
+          </section>
           <div class="song-actions">
             <button type="button" class="btn primary wide" data-sung="${esc(id)}">불렀어요</button>
             <button type="button" class="btn" data-queue="${esc(id)}">다음에 부를 곡</button>
@@ -719,7 +830,6 @@
               ${s.cover.length ? `<div><dt>커버</dt><dd>${esc(s.cover.join(', '))}</dd></div>` : ''}
               ${s.mr ? `<div><dt>MR 번호</dt><dd>${esc(s.mr)}</dd></div>` : ''}
               ${s.note ? `<div><dt>메모</dt><dd>${esc(s.note)}</dd></div>` : ''}
-              <div><dt>내 기록</dt><dd>${sung.length}번 부름${scores.length ? ` · 최고 ${Math.max(...scores)}점` : ''}</dd></div>
               ${s.namuUrl && /^https:\/\//.test(s.namuUrl) ? `<div><dt>더 알아보기</dt><dd><a href="${esc(s.namuUrl)}" target="_blank" rel="noopener">나무위키 ›</a></dd></div>` : ''}
             </dl>
           </section>
@@ -729,7 +839,7 @@
 
   // ---------- 화면: 기록 ----------
   const rec = { sort: 'new' };
-  const SEGS = [['diary', '일기장'], ['picks', '선곡 기록'], ['bookmarks', '책갈피'], ['playlist', '플레이리스트']];
+  const SEGS = [['diary', '일지'], ['picks', '선곡 기록'], ['bookmarks', '책갈피'], ['playlist', '플레이리스트']];
   function recRow(s, date, score, memo, extra) {
     return `
       <a class="row" href="#/song/${esc(s.id)}">
@@ -748,7 +858,7 @@
     const monthSung = h.filter((e) => e.type === 'sung' && String(e.date).startsWith(ym));
     const ms = monthSung.map((e) => n[noteKey(e)]).filter((x) => x && Number.isFinite(x.score)).map((x) => x.score);
     const head = `
-      <div class="page-head"><h1>기록</h1><span class="sub">이번 달 ${monthSung.length}번${ms.length ? ` · 평균 ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)}점` : ''}</span>
+      <div class="page-head"><h1>메모</h1><span class="sub">이번 달 ${monthSung.length}번${ms.length ? ` · 평균 ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)}점` : ''}</span>
         <span class="right"><button type="button" class="btn small" data-act="csv">CSV 저장</button></span></div>
       <div class="record-tools">
         <div class="seg" role="tablist" aria-label="기록 종류">${SEGS.map(([k, l]) => `<a role="tab" href="#/record/${k}" class="${k === seg ? 'on' : ''}" aria-selected="${k === seg}">${l}</a>`).join('')}</div>
@@ -763,8 +873,8 @@
       body = list.length ? `
         <div class="rec-list">
           <div class="rec-head"><span>날짜</span><span></span><span>곡</span><span>TJ 번호</span><span>메모</span><span style="text-align:right">점수</span></div>
-          <div class="rows">${list.slice(0, 300).map(({ e, s, note }) => recRow(s, e.date, seg === 'diary' && note && Number.isFinite(note.score) ? note.score : null, seg === 'diary' ? (note && note.memo) : s.artist, seg === 'picks' ? '' : '')).join('')}</div>
-        </div>` : `<p class="empty">${seg === 'diary' ? '아직 부른 곡이 없어요. 곡을 부르고 ‘불렀어요’를 눌러 보세요.' : '아직 뽑은 곡이 없어요. 뽑기에서 한 곡 뽑아 보세요.'}</p>`;
+          <div class="rows">${list.slice(0, 300).map(({ e, s, note }) => recRow(s, e.date, seg === 'diary' && note && Number.isFinite(note.score) ? note.score : null, seg === 'diary' ? (note && (note.memo || note.feedback)) : s.artist, seg === 'picks' ? '' : '')).join('')}</div>
+        </div>` : `<p class="empty">${seg === 'diary' ? '아직 남긴 일지가 없어요. 곡을 부르고 ‘불렀어요’를 눌러 보세요.' : '아직 뽑은 곡이 없어요. 뽑기에서 한 곡 뽑아 보세요.'}</p>`;
     } else if (seg === 'bookmarks') {
       const list = [...favs()].map((id) => BY_ID.get(id)).filter(Boolean);
       body = list.length ? `<div class="book-list"><div class="rows">${bookRows(list)}</div></div>` : '<p class="empty">책갈피한 곡이 없어요. 노래책에서 ☆를 눌러 보세요.</p>';
@@ -818,6 +928,8 @@
         <section class="card kpi"><span class="k-label">평균 점수</span><span class="k-val">${avg == null ? '—' : avg + '점'}</span><span class="k-sub">${best ? `최고 ${best.x.score}점` : '점수를 남겨 보세요'}</span></section>
         <section class="card kpi"><span class="k-label">뽑은 곡</span><span class="k-val">${picked.length}곡</span><span class="k-sub">그중 ${pickedThenSung}곡 부름</span></section>
       </div>
+      ${scoreGraph(h, n)}
+      ${yearCard(ym.slice(0, 4), h, n)}
       <div class="stats-grid">
         <div class="stack">
           <section class="card"><p class="section-title">이번 달 랭킹 · 많이 부른 곡</p>${rank.length ? rankRows(rank, '번') : '<p class="muted" style="margin:0">이 달에 부른 곡이 없어요</p>'}</section>
@@ -833,6 +945,50 @@
           </section>
         </div>
       </div>`;
+  }
+
+  // 점수 그래프: 점수를 남긴 최근 20번 (오래된 것 → 최근)
+  function scoreGraph(h, n) {
+    const pts = h.filter((e) => e.type === 'sung').map((e) => ({ e, x: n[noteKey(e)] })).filter((o) => o.x && Number.isFinite(o.x.score)).slice(0, 20).reverse();
+    if (pts.length < 2) return `<section class="card"><p class="section-title">점수 그래프</p><p class="muted" style="margin:0">점수를 두 번 이상 남기면 그래프가 그려져요</p></section>`;
+    const W = 600, H = 160, P = 24;
+    const lo = Math.max(0, Math.min(...pts.map((o) => o.x.score)) - 5), hi = Math.min(100, Math.max(...pts.map((o) => o.x.score)) + 5);
+    const X = (i) => P + (i * (W - P * 2)) / (pts.length - 1), Y = (v) => H - P - ((v - lo) * (H - P * 2)) / Math.max(1, hi - lo);
+    const line = pts.map((o, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(o.x.score).toFixed(1)}`).join(' ');
+    const avg = Math.round(pts.reduce((a, o) => a + o.x.score, 0) / pts.length);
+    const first = pts.slice(0, Math.ceil(pts.length / 2)), second = pts.slice(Math.ceil(pts.length / 2));
+    const mean = (a) => a.reduce((t, o) => t + o.x.score, 0) / Math.max(1, a.length);
+    const trend = Math.round(mean(second) - mean(first));
+    const bestI = pts.reduce((bi, o, i) => (o.x.score > pts[bi].x.score ? i : bi), 0);
+    return `<section class="card score-graph"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><p class="section-title" style="margin:0">점수 그래프</p><span class="muted" style="font-size:13px">최근 ${pts.length}번 · 평균 ${avg}점 · ${trend > 0 ? `<b class="up">요즘 ${trend}점 올랐어요 ↑</b>` : trend < 0 ? `<b class="down">요즘 ${-trend}점 내려갔어요</b>` : '꾸준해요'}</span></div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 점수 그래프, 평균 ${avg}점">
+        <line x1="${P}" x2="${W - P}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}" class="avg"/>
+        <path d="${line}" class="ln"/>
+        ${pts.map((o, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(o.x.score).toFixed(1)}" r="${i === bestI ? 6 : 4}" class="${i === bestI ? 'best' : 'pt'}"><title>${esc(dayLabel(o.e.date))} · ${esc((BY_ID.get(o.e.id) || {}).title || '')} · ${o.x.score}점</title></circle>`).join('')}
+        <text x="${X(bestI).toFixed(1)}" y="${(Y(pts[bestI].x.score) - 12).toFixed(1)}" text-anchor="middle" class="lbl">최고 ${pts[bestI].x.score}</text>
+      </svg></section>`;
+  }
+  // 올해 결산 카드
+  function yearCard(y, h, n) {
+    const sung = h.filter((e) => e.type === 'sung' && String(e.date).startsWith(y));
+    if (!sung.length) return '';
+    const cnt = (arr) => { const c = new Map(); arr.forEach((k) => k && c.set(k, (c.get(k) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1]); };
+    const topSong = cnt(sung.map((e) => e.id))[0], topArtist = cnt(sung.map((e) => (BY_ID.get(e.id) || {}).artist))[0];
+    const topGenre = cnt(sung.flatMap((e) => (BY_ID.get(e.id) || { genre: [] }).genre))[0];
+    const sc = sung.map((e) => n[noteKey(e)]).filter((x) => x && Number.isFinite(x.score)).map((x) => x.score);
+    const months = cnt(sung.map((e) => String(e.date).slice(5, 7)))[0];
+    const ts = topSong && BY_ID.get(topSong[0]);
+    return `<section class="card year-card">
+      <span class="yc-label">${y} 나의 노래방 결산</span>
+      <div class="yc-big"><b>${sung.length}</b>번 불렀어요 · <b>${new Set(sung.map((e) => e.id)).size}</b>곡</div>
+      <div class="yc-grid">
+        ${ts ? `<div><small>가장 많이 부른 곡</small><strong>${esc(ts.title)}</strong><span>${topSong[1]}번</span></div>` : ''}
+        ${topArtist ? `<div><small>최애 가수</small><strong>${esc(topArtist[0])}</strong><span>${topArtist[1]}번</span></div>` : ''}
+        ${topGenre ? `<div><small>최애 장르</small><strong>${esc(topGenre[0])}</strong><span>${topGenre[1]}번</span></div>` : ''}
+        ${sc.length ? `<div><small>최고 점수</small><strong>${Math.max(...sc)}점</strong><span>평균 ${Math.round(sc.reduce((a, b) => a + b, 0) / sc.length)}점</span></div>` : ''}
+        ${months ? `<div><small>가장 많이 간 달</small><strong>${Number(months[0])}월</strong><span>${months[1]}번</span></div>` : ''}
+      </div>
+    </section>`;
   }
 
   // ---------- 화면: 나 ----------
@@ -956,6 +1112,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.53.0', '2026-11-27', ['메인 카드를 옆으로 넘기면 맞춤 뽑기가 나와요. 내가 편하게 부른 곡 중에서 골라요.', '최근에 뽑은 곡은 다시 안 나와요.', '넣은 지 2주 안 된 곡에 NEW 표시가 붙고 메인에 모여요.', '기록 탭이 메모 탭으로, 일기장이 일지로 바뀌었어요. 곡을 열면 내가 남긴 메모가 보이고, 다음에 부를 곡에 메모가 있으면 알려 줘요.', '불렀어요에 “오늘 어땠나요?” 고르기가 생기고, 남기면 지난 점수와 비교해 알려 줘요.', '통계에 점수 그래프와 올해 결산 카드가 생겼어요.']],
     ['v0.52.0', '2026-11-27', ['처음 열면 뜨는 공지 창이 돌아왔어요. 관리자가 곡 관리에서 내용과 표시 여부를 정해요.', '곡을 추가하면 30초 안에 앱에 반영돼요.']],
     ['v0.51.1', '2026-11-27', ['로그아웃을 눌러도 로그아웃이 안 되던 문제를 고쳤어요.', '다른 기기에서 지운 책갈피·숙련도가 다시 살아나던 문제를 고쳤어요.', '로그인할 때 이 기기 기록이 사라지거나 두 번 올라가던 문제를 고쳤어요.', '미션 성공 횟수가 로그인할 때 0으로 돌아가던 문제를 고쳤어요.', '인터넷이 끊겨도 노래책이 열려요.']],
     ['v0.51.0', '2026-11-27', ['메뉴 이름을 메인 · 앨범 · 기록 · 통계 · 설정으로 바꿨어요.', '사진으로 화면을 바꾸면 메인 맨 위에 그 사진이 크게 나오고, 모든 화면 위쪽과 바탕·카드 색도 사진에 맞게 바뀌어요.', '앱 아이콘과 설치 안내를 새 화면에 맞게 바꿨어요. 인터넷이 잠깐 끊겨도 앱이 열려요.', '곡 관리에서 이미 있는 곡(같은 TJ 번호, 같은 제목·가수)은 넣을 수 없게 막았어요.']],
@@ -1104,6 +1261,15 @@
     document.querySelectorAll('.tabs a[data-tab]').forEach((a) => { const on = a.dataset.tab === active; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (tab !== 'song') lastTab = parent[tab] || tab;
     renderNextBar();
+    // 메인 카드 넘기기: 보던 카드 그대로 두고, 넘기면 점도 같이 바뀌어요
+    const sw = $('#pickSwipe');
+    if (sw) {
+      sw.scrollLeft = sw.clientWidth * pickSlide;
+      sw.addEventListener('scroll', () => {
+        const i = Math.round(sw.scrollLeft / Math.max(1, sw.clientWidth));
+        if (i !== pickSlide) { pickSlide = i; document.querySelectorAll('.dots [data-slide-to]').forEach((b) => b.classList.toggle('on', Number(b.dataset.slideTo) === i)); }
+      }, { passive: true });
+    }
   }
   let lastRouteKey = '';
   function onRoute() {
@@ -1129,12 +1295,16 @@
     if (d.go) { location.hash = d.go; return; }
     if (d.month) { const [y, m] = statMonth.split('-').map(Number); const nd = new Date(y, m - 1 + Number(d.month), 1); const next = `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}`; if (next <= thisMonth()) { statMonth = next; render(); } return; }
     if (d.season !== undefined) { write(KEY.season, d.season); applySeason(); render(); return; }
-    if (d.pg !== undefined || d.ps !== undefined || d.pf) {
+    if (d.fbpick) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); return; }
+    if (d.slideTo !== undefined) { const el = $('#pickSwipe'); if (el) el.scrollTo({ left: el.clientWidth * Number(d.slideTo), behavior: 'smooth' }); return; }
+    if (d.memo) { ev.preventDefault(); ev.stopPropagation(); openMemoSheet(d.memo); return; }
+    if (d.pg !== undefined || d.ps !== undefined || d.pf || d.pr) {
       const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
       const flip = (arr, v) => (v === '' ? [] : arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
       if (d.pg !== undefined) set.genres = flip(set.genres, d.pg);
       if (d.ps !== undefined) set.skills = flip(set.skills, d.ps);
       if (d.pf) set.favOnly = !set.favOnly;
+      if (d.pr) { set.noRepeat = set.noRepeat === false; toast(set.noRepeat ? '최근에 뽑은 곡은 다시 안 나와요' : '이제 최근 곡도 다시 나올 수 있어요'); }
       write(KEY.pick, set); render(); return;
     }
     if (d.pladd) { ev.preventDefault(); openPlSheet(d.pladd); return; }
@@ -1155,7 +1325,8 @@
     const act = d.act;
     if (!act) return;
     const { arg } = route();
-    if (act === 'pick') doPick();
+    if (act === 'pick') doPick(false);
+    else if (act === 'pick-fit') doPick(true);
     else if (act === 'new-mission') { const m = missionState(); m.current = makeMission(); write(KEY.missions, m); render(); }
     else if (act === 'more') { book.limit += 120; refreshBookRows(); }
     else if (act === 'back') { if (window.history.length > 1) window.history.back(); else location.hash = '#/book'; }

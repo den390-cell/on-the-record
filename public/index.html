@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=0.52.0">
+<link rel="stylesheet" href="/app.css?v=0.53.0">
 </head>
 <body>
 <div class="app">
@@ -23,7 +23,7 @@
     <span class="logo">온더레</span>
     <a href="#/pick" data-tab="pick">메인</a>
     <a href="#/book" data-tab="book">앨범</a>
-    <a href="#/record" data-tab="record">기록</a>
+    <a href="#/record" data-tab="record">메모</a>
     <a href="#/stats" data-tab="stats">통계</a>
     <a href="#/me" data-tab="me">설정</a>
     <div class="rail-extra" id="railLists"></div>
@@ -36,7 +36,7 @@
 <dialog id="sungDialog" class="sheet" aria-labelledby="sungTitle"></dialog>
 <dialog id="sheet" class="sheet"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/app.js?v=0.52.0" defer></script>
+<script src="/app.js?v=0.53.0" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
