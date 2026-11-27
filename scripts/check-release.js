@@ -24,7 +24,7 @@ check('inline JavaScript syntax', !failed && scripts.length>0, `${scripts.length
 check('songbook search supports TJ/MR and Korean initial matching', /function songSearchMatches\(song,query\)[\s\S]{0,220}song\.mr/.test(html) && html.includes('koreanInitials(value)'));
 check('song history has picked/sung filters and CSV export', html.includes('function setHistoryFilter(type)') && html.includes('function exportSongHistoryCsv'));
 check('song detail shows TJ and MR numbers', html.includes("['TJ 번호',s.tj||'미등록']") && html.includes("['MR 번호',s.mr||'미등록']"));
-check('release version is 0.47.0', JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version === '0.47.0');
+check('release version is 0.47.1', JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version === '0.47.1');
 check('random pick has cover-led card and copy/re-pick actions', html.includes('otr-random-feature') && html.includes('copySongNumber') && html.includes('pickN(1)'));
 check('sung action requires confirmation and opens diary entry', /function markSung\(id,clickedButton\)[\s\S]{0,900}confirm\([\s\S]{0,500}openHistoryEntryModal/.test(html));
 check('multi-pick results include song cover thumbnails', html.includes('otr-triple-cover') && html.includes("songThumb(s,'otr-triple-thumb')"));

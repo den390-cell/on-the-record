@@ -24,7 +24,7 @@ function normalize(row) {
     namuUrl: row.namu_url || null,
     publicUrl: '',
     notionUrl: '',
-    notionCover: ''
+    notionCover: row.cover_url || ''
   };
 }
 
