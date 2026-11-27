@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "On The Record",
-  "short_name": "On The Record",
-  "description": "노래를 검색하고, 선곡하고, 나만의 노래 기록을 관리하는 On The Record",
+  "name": "온더레 On The Record",
+  "short_name": "온더레",
+  "description": "노래방에서 부를 노래를 찾고, 뽑고, 기록하는 나만의 노래책",
   "lang": "ko-KR",
   "start_url": "/",
   "scope": "/",
@@ -37,6 +37,29 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "한 곡 뽑기",
+      "short_name": "뽑기",
+      "url": "/#/pick",
+      "icons": [
+        {
+          "src": "/icons/on-the-record-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "앨범",
+      "url": "/#/book",
+      "icons": [
+        {
+          "src": "/icons/on-the-record-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

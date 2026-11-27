@@ -1,4 +1,4 @@
-/* On The Record v0.48.0 — 새 화면 (뽑기 · 노래책 · 기록 · 통계 · 나)
+/* On The Record — 새 화면 (메인 · 앨범 · 기록 · 통계 · 설정)
  * 예전 화면과 같은 localStorage 칸을 그대로 써서 기록이 이어지고, 로그인하면 계정에도 저장돼요. */
 (() => {
   'use strict';
@@ -22,7 +22,7 @@
   const read = (k, fallback) => {
     try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (_) { return fallback; }
   };
-  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
 
   // ---------- 작은 도구 ----------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -512,7 +512,7 @@
         <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick">한 곡 뽑기</button></div>
       </section>`;
     return `
-      <div class="page-head"><h1>뽑기</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div>
+      ${document.documentElement.dataset.photo ? `<section class="hero" aria-label="내 사진"><div class="page-head"><h1>메인</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div><a class="hero-edit" href="#/me">사진 바꾸기</a></section>` : `<div class="page-head"><h1>메인</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div>`}
       <div class="pick-grid">
         ${card}
         <div class="stack">
@@ -554,7 +554,7 @@
     const list = bookList();
     const chip = (v, label) => `<button type="button" class="chip" aria-pressed="${book.genre === v}" data-bg="${esc(v)}">${esc(label)}</button>`;
     return `
-      <div class="page-head"><h1>노래책</h1><span class="sub">${SONGS.length.toLocaleString()}곡</span></div>
+      <div class="page-head"><h1>앨범</h1><span class="sub">${SONGS.length.toLocaleString()}곡</span></div>
       <label class="sr-only" for="bookSearch">제목, 가수, 번호로 찾기</label>
       <input id="bookSearch" class="search" type="search" placeholder="제목, 가수, TJ 번호로 찾기" value="${esc(book.q)}" autocomplete="off" enterkeyhint="search">
       <div class="chips scroll">${chip('', '전체')}${chip('★', '★ 책갈피')}${allGenres().map((g) => chip(g, g)).join('')}</div>
@@ -845,7 +845,7 @@
     </section>`;
   }
   function viewSuggest() {
-    const head = `<a class="back" href="#/me">‹ 나</a><div class="page-head"><h1>건의함</h1><span class="sub">바라는 점이나 고장 난 곳을 알려 주세요</span></div>`;
+    const head = `<a class="back" href="#/me">‹ 설정</a><div class="page-head"><h1>건의함</h1><span class="sub">바라는 점이나 고장 난 곳을 알려 주세요</span></div>`;
     if (!auth.ready) return head + '<p class="loading">불러오는 중…</p>';
     if (!auth.user) return head + needLogin('건의함');
     if (sug.mine == null) { loadSuggestions(); return head + '<p class="loading">불러오는 중…</p>'; }
@@ -868,6 +868,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.51.0', '2026-11-27', ['메뉴 이름을 메인 · 앨범 · 기록 · 통계 · 설정으로 바꿨어요.', '사진으로 화면을 바꾸면 메인 맨 위에 그 사진이 크게 나오고, 모든 화면 위쪽과 바탕·카드 색도 사진에 맞게 바뀌어요.', '앱 아이콘과 설치 안내를 새 화면에 맞게 바꿨어요. 인터넷이 잠깐 끊겨도 앱이 열려요.', '곡 관리에서 이미 있는 곡(같은 TJ 번호, 같은 제목·가수)은 넣을 수 없게 막았어요.']],
     ['v0.50.1', '2026-11-27', ['곡 관리의 가수·커버한 사람 칸에 자동 완성이 생겼어요. 한국어 이름으로 쳐도 원래 표기가 나와요.']],
     ['v0.50.0', '2026-11-27', ['관리자 전용 ‘곡 관리’ 페이지가 생겼어요. 곡 추가·고치기·지우기와 앨범 사진 고르기를 한곳에서 해요.']],
     ['v0.49.0', '2026-11-27', ['구글 로그인을 새 화면으로 옮겼어요. 기록·책갈피·숙련도·미션이 휴대폰과 PC에 같이 저장돼요.', '숙련도를 사람마다 직접 정해요. 처음엔 모두 ‘모름’이에요.', '플레이리스트, 건의함, 사진으로 화면 색, 계절 자동 테마가 생겼어요.', '예전 화면을 정리했어요.']],
@@ -876,7 +877,7 @@
     ['v0.47.0', '2026-11-27', ['노래책을 새 저장소(Supabase)에서 읽어요.']]
   ];
   function viewPatch() {
-    return `<a class="back" href="#/me">‹ 나</a><div class="page-head"><h1>패치노트</h1></div>
+    return `<a class="back" href="#/me">‹ 설정</a><div class="page-head"><h1>패치노트</h1></div>
       <div class="stack">${PATCHES.map(([v, d, items], i) => `<section class="card"><div style="display:flex;gap:10px;align-items:baseline"><strong style="font-size:18px">${v}</strong><span class="muted" style="font-size:13px">${d}</span>${i === 0 ? '<span class="status done">새 버전</span>' : ''}</div><ul style="margin:10px 0 0;padding-left:20px;color:var(--text);font-size:15px;line-height:1.7">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   }
 
@@ -897,14 +898,21 @@
     let [ah, as] = vivid ? vivid.hsl : [dh, ds];
     as = Math.max(as, 0.45);
     const accent = hsl2rgb(ah, Math.min(as, 0.85), 0.62);
-    const bg = hsl2rgb(dh, Math.min(ds, 0.35), 0.07), card = hsl2rgb(dh, Math.min(ds, 0.3), 0.12), card2 = hsl2rgb(dh, Math.min(ds, 0.25), 0.17), next = hsl2rgb(ah, Math.min(as, 0.45), 0.15);
-    return { accent: hex(...accent), onAccent: lum(accent) > 0.35 ? '#0B0B0D' : '#FFFFFF', bg: hex(...bg), card: hex(...card), card2: hex(...card2), next: hex(...next), nextText: hex(...hsl2rgb(ah, 0.25, 0.8)) };
+    // 바탕도 사진 색이 확실히 느껴지게 (예전엔 거의 검은색이라 버튼만 바뀐 것처럼 보였어요)
+    const S = (v, m) => Math.min(Math.max(v, 0.2), m);
+    const bg = hsl2rgb(dh, S(ds, 0.5), 0.10), card = hsl2rgb(dh, S(ds, 0.42), 0.16), card2 = hsl2rgb(dh, S(ds, 0.34), 0.22), segOn = hsl2rgb(dh, S(ds, 0.3), 0.29);
+    const tabbar = hsl2rgb(dh, S(ds, 0.45), 0.065), outer = hsl2rgb(dh, S(ds, 0.4), 0.04), line = hsl2rgb(dh, S(ds, 0.3), 0.2), next = hsl2rgb(ah, Math.min(as, 0.5), 0.17);
+    return { accent: hex(...accent), onAccent: lum(accent) > 0.35 ? '#0B0B0D' : '#FFFFFF', bg: hex(...bg), card: hex(...card), card2: hex(...card2), segOn: hex(...segOn), tabbar: hex(...tabbar), outer: hex(...outer), line: hex(...line), next: hex(...next), nextText: hex(...hsl2rgb(ah, 0.3, 0.82)) };
   }
   function applyPhoto() {
     const p = read(KEY.photo, null);
     const root = document.documentElement.style;
-    const map = { '--accent': 'accent', '--on-accent': 'onAccent', '--bg': 'bg', '--card': 'card', '--card2': 'card2', '--seg-on': 'card2', '--next-bg': 'next', '--next-text': 'nextText' };
+    const map = { '--accent': 'accent', '--on-accent': 'onAccent', '--bg': 'bg', '--card': 'card', '--card2': 'card2', '--seg-on': 'segOn', '--tabbar': 'tabbar', '--outer': 'outer', '--line': 'line', '--next-bg': 'next', '--next-text': 'nextText' };
     Object.entries(map).forEach(([v, k]) => { if (p && p[k]) root.setProperty(v, p[k]); else root.removeProperty(v); });
+    // 고른 사진을 화면에도 보여 줘요: 메인 맨 위 큰 사진 + 모든 화면 위쪽에 흐린 사진
+    const big = p && (p.image || p.thumb), wash = p && (p.wash || p.thumb);
+    if (big) { root.setProperty('--photo-url', `url("${big}")`); root.setProperty('--photo-wash', `url("${wash}")`); document.documentElement.dataset.photo = '1'; }
+    else { root.removeProperty('--photo-url'); root.removeProperty('--photo-wash'); delete document.documentElement.dataset.photo; }
     const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = (p && p.bg) || '#111113';
   }
   function pickPhoto() {
@@ -915,11 +923,17 @@
       img.onload = () => {
         try {
           const pal = paletteFromImage(img);
-          const c = document.createElement('canvas'); const r = Math.min(1, 240 / Math.max(img.naturalWidth, img.naturalHeight));
-          c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          pal.thumb = c.toDataURL('image/jpeg', 0.7);
-          write(KEY.photo, pal); applyPhoto(); render(); toast('사진 색으로 바꿨어요');
+          const shrink = (max, q, blur) => {
+            const c = document.createElement('canvas'); const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+            c.width = Math.max(1, Math.round(img.naturalWidth * r)); c.height = Math.max(1, Math.round(img.naturalHeight * r));
+            const x = c.getContext('2d'); if (blur) x.filter = `blur(${blur}px)`; x.drawImage(img, 0, 0, c.width, c.height);
+            return c.toDataURL('image/jpeg', q);
+          };
+          pal.thumb = shrink(240, 0.7);
+          pal.image = shrink(1280, 0.8);
+          pal.wash = shrink(120, 0.7, 3);
+          if (!write(KEY.photo, pal)) { delete pal.image; pal.image = shrink(720, 0.72); if (!write(KEY.photo, pal)) { delete pal.image; write(KEY.photo, pal); } }
+          applyPhoto(); render(); toast('사진으로 화면을 바꿨어요');
         } catch (e) { warn('photo', e); toast('이 사진에서는 색을 뽑지 못했어요'); }
         URL.revokeObjectURL(url);
       };
@@ -948,7 +962,7 @@
             <button type="button" class="btn google" data-act="login" ${auth.ready ? '' : 'disabled'}>G&nbsp; 구글로 로그인</button>
           </section>`;
     return `
-      <div class="page-head"><h1>나</h1></div>
+      <div class="page-head"><h1>설정</h1></div>
       <div class="me-grid">
         <div class="stack">
           ${profile}

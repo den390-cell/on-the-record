@@ -1,5 +1,5 @@
-const CACHE_NAME = 'otr-app-shell-v5';
-const APP_SHELL = ['/', '/app.css?v=0.50.1', '/app.js?v=0.50.1'];
+const CACHE_NAME = 'otr-app-shell-v6';
+const APP_SHELL = ['/', '/app.css?v=0.51.0', '/app.js?v=0.51.0'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -41,5 +41,10 @@ self.addEventListener('fetch', (event) => {
         });
       }
     })());
+    return;
+  }
+  // 앱 화면 파일(app.js, app.css)은 인터넷이 끊겼을 때 저장해 둔 걸로 열어요
+  if (APP_SHELL.includes(url.pathname + url.search)) {
+    event.respondWith(fetch(request).catch(async () => (await caches.match(url.pathname + url.search)) || Response.error()));
   }
 });

@@ -130,10 +130,11 @@
         <div class="ac"><label class="field">커버한 사람 (쉼표로 여러 명)<input name="cover" value="${esc(d.cover)}" placeholder="예: 아오쿠모 린, 하나코 나나" data-ac="1" aria-autocomplete="list"></label><div class="ac-list" hidden></div></div>
         <label class="field">나무위키 주소<input name="namu_url" value="${esc(d.namu_url)}" placeholder="https://namu.wiki/w/…" inputmode="url"></label>
         <label class="field">메모<input name="note" value="${esc(d.note)}"></label>
+        <div id="dupBox"></div>
         <div class="save-bar">${isNew ? '' : '<button type="button" class="btn ghost" data-act="revert">되돌리기</button>'}<button type="submit" class="btn primary">${isNew ? '노래책에 넣기' : '저장'}</button></div>
       </form>`;
   }
-  function renderEdit() { const p = $('#edit'); if (p) p.innerHTML = editHTML(); }
+  function renderEdit() { const p = $('#edit'); if (p) { p.innerHTML = editHTML(); checkDup(); } }
   function readForm() {
     const f = $('#editForm'); if (!f) return;
     ['cover_url', 'tj_number', 'mr', 'title', 'artist', 'cover', 'namu_url', 'note'].forEach((k) => { st.draft[k] = f[k].value.trim(); });
@@ -172,6 +173,35 @@
     renderEdit();
   }
 
+  // ---------- 이미 있는 곡 막기 ----------
+  // 같은 TJ 번호, 또는 같은 제목+가수인 곡이 있으면 넣지 않아요.
+  // (원래부터 번호가 같던 곡을 고칠 때, 번호를 안 바꿨으면 막지 않아요)
+  const same = (a, b) => norm(a) && norm(a) === norm(b);
+  function findDup(d) {
+    const orig = d.id ? st.songs.find((s) => s.id === d.id) : null;
+    const tj = String(d.tj_number || '').trim();
+    const tjChanged = !orig || String(orig.tj_number || '').trim() !== tj;
+    const titleChanged = !orig || !same(orig.title, d.title) || !same(orig.artist, d.artist);
+    return st.songs.find((s) => s.id !== d.id && (
+      (tjChanged && tj && String(s.tj_number || '').trim() === tj) ||
+      (titleChanged && same(s.title, d.title) && same(s.artist || '-', d.artist || '-'))
+    )) || null;
+  }
+  function dupHTML(dup, d) {
+    const why = String(dup.tj_number || '').trim() === String(d.tj_number || '').trim() ? `TJ ${esc(dup.tj_number)}번` : '같은 제목·가수';
+    return `<div class="dup" role="alert"><div class="stack" style="gap:2px;min-width:0"><strong>이미 있는 곡이에요 (${why})</strong><span class="ell">${esc(dup.title)} · ${esc(dup.artist)} · TJ ${esc(dup.tj_number)}</span></div><button type="button" class="btn small" data-id="${esc(dup.id)}">그 곡 열기</button></div>`;
+  }
+  function showDup(dup, d = st.draft) {
+    const box = $('#dupBox'); if (box) box.innerHTML = dup ? dupHTML(dup, d) : '';
+    const btn = $('#editForm button[type=submit]'); if (btn) btn.disabled = !!dup;
+  }
+  function checkDup() {
+    if (!st.draft) return;
+    const f = $('#editForm'); if (!f) return;
+    const d = { ...st.draft, tj_number: f.tj_number.value.trim(), title: f.title.value.trim(), artist: f.artist.value.trim() };
+    showDup(d.tj_number || d.title ? findDup(d) : null, d);
+  }
+
   // ---------- 저장 · 지우기 ----------
   async function save() {
     readForm();
@@ -179,8 +209,8 @@
     if (!d.title || !d.tj_number) { toast('TJ 번호와 제목은 꼭 적어 주세요'); return; }
     if (d.namu_url && !/^https:\/\//.test(d.namu_url)) { toast('나무위키 주소는 https:// 로 시작해야 해요'); return; }
     if (d.cover_url && !/^https:\/\//.test(d.cover_url)) { toast('사진 주소는 https:// 로 시작해야 해요'); return; }
-    const dup = st.songs.find((s) => s.tj_number === d.tj_number && s.id !== d.id);
-    if (dup && !window.confirm(`TJ ${d.tj_number}번은 이미 “${dup.title}”로 있어요. 그래도 저장할까요?`)) return;
+    const dup = findDup(d);
+    if (dup) { showDup(dup); toast('이미 노래책에 있는 곡이라 넣지 않았어요'); return; }
     const row = { title: d.title, artist: d.artist, tj_number: d.tj_number, mr: d.mr, genre: list(d.genre).join(', '), cover: list(d.cover).join(', '), namu_url: d.namu_url, note: d.note, cover_url: d.cover_url, cover_source: d.cover_url ? (d.cover_source || 'manual') : '', updated_at: new Date().toISOString() };
     const btn = $('#editForm button[type=submit]'); btn.disabled = true;
     try {
@@ -250,7 +280,7 @@
     const lead = before ? before + ' ' : '';
     input.value = lead + x.n + after;
     const caret = (lead + x.n).length; input.setSelectionRange(caret, caret);
-    acClose(); input.focus();
+    acClose(); input.focus(); checkDup();
   }
   function acMove(dir) {
     if (!acState.items.length) return;
@@ -307,6 +337,7 @@
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'q') { st.q = ev.target.value; st.limit = 200; clearTimeout(qt); qt = setTimeout(renderList, 120); }
     if (ev.target.dataset && ev.target.dataset.ac) acShow(ev.target);
+    if (['tj_number', 'title', 'artist'].includes(ev.target.name)) checkDup();
     if (ev.target.name === 'cover_url' && st.draft) { st.draft.cover_url = ev.target.value.trim(); st.draft.cover_source = 'manual'; }
   });
   start();

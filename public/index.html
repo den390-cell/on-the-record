@@ -11,21 +11,21 @@
 <link rel="icon" href="/icons/on-the-record-192.png" sizes="192x192" type="image/png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="On The Record">
+<meta name="apple-mobile-web-app-title" content="온더레">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=0.50.1">
+<link rel="stylesheet" href="/app.css?v=0.51.0">
 </head>
 <body>
 <div class="app">
   <nav class="tabs" aria-label="주요 메뉴">
     <span class="logo">온더레</span>
-    <a href="#/pick" data-tab="pick">뽑기</a>
-    <a href="#/book" data-tab="book">노래책</a>
+    <a href="#/pick" data-tab="pick">메인</a>
+    <a href="#/book" data-tab="book">앨범</a>
     <a href="#/record" data-tab="record">기록</a>
     <a href="#/stats" data-tab="stats">통계</a>
-    <a href="#/me" data-tab="me">나</a>
+    <a href="#/me" data-tab="me">설정</a>
     <div class="rail-extra" id="railLists"></div>
   </nav>
   <main id="view" class="view" tabindex="-1">
@@ -36,7 +36,7 @@
 <dialog id="sungDialog" class="sheet" aria-labelledby="sungTitle"></dialog>
 <dialog id="sheet" class="sheet"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/app.js?v=0.50.1" defer></script>
+<script src="/app.js?v=0.51.0" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
