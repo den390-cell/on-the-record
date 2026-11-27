@@ -1,5 +1,5 @@
 /* On The Record v0.48.0 — 새 화면 (뽑기 · 노래책 · 기록 · 통계 · 나)
- * 예전 화면(legacy.html)과 같은 localStorage 칸을 그대로 써서 기록이 이어져요. */
+ * 예전 화면과 같은 localStorage 칸을 그대로 써서 기록이 이어지고, 로그인하면 계정에도 저장돼요. */
 (() => {
   'use strict';
 
@@ -16,7 +16,8 @@
     missions: 'otr:missions:v1',
     season: 'otr:season:v1',
     name: 'otr:profile-name:v1',
-    skills: 'otr:my-skill:v1'
+    skills: 'otr:my-skill:v1',
+    photo: 'otr:photo-theme:v1'
   };
   const read = (k, fallback) => {
     try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (_) { return fallback; }
@@ -41,6 +42,220 @@
     t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  }
+
+  // ---------- 로그인 · 동기화 (Supabase) ----------
+  // 로그인하면 기록·책갈피·숙련도·미션·이름이 계정에 저장돼 휴대폰과 PC에서 같이 보여요.
+  const SB_SCRIPT = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';
+  const auth = { sb: null, user: null, admin: false, ready: false, nickname: '', unseen: 0, playlists: [], plLoaded: false };
+  const loadScript = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+  const warn = (where, e) => console.warn('[On The Record ' + where + ']', e && e.message ? e.message : e);
+
+  async function initAuth() {
+    try {
+      const res = await fetch('/api/supabase-config');
+      if (!res.ok) throw new Error('config ' + res.status);
+      const cfg = await res.json();
+      if (!cfg.url || !cfg.publishableKey) throw new Error('config empty');
+      if (!window.supabase) await loadScript(SB_SCRIPT);
+      auth.sb = window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      const { data } = await auth.sb.auth.getSession();
+      await setUser(data && data.session ? data.session.user : null);
+      auth.sb.auth.onAuthStateChange((_ev, session) => {
+        const u = session ? session.user : null;
+        if ((u && u.id) !== (auth.user && auth.user.id)) setUser(u);
+      });
+    } catch (e) { warn('auth', e); }
+    auth.ready = true;
+    if (/access_token=|error_description=/.test(location.hash)) window.history.replaceState(null, '', location.pathname + '#/me');
+    render();
+  }
+  async function setUser(u) {
+    auth.user = u; auth.admin = false; auth.nickname = ''; auth.playlists = []; auth.plLoaded = false; auth.unseen = 0;
+    if (!u) { render(); return; }
+    try { const { data } = await auth.sb.rpc('note_is_admin'); auth.admin = data === true; } catch (_) {}
+    render();
+    await syncAll();
+    render();
+  }
+  function signIn() {
+    if (!auth.sb) { toast('로그인을 준비하는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }
+    auth.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+  }
+  async function signOut() {
+    if (!auth.sb) return;
+    await auth.sb.auth.signOut();
+    toast('로그아웃했어요. 이 기기의 기록은 그대로 있어요');
+  }
+
+  async function syncAll() {
+    const sb = auth.sb, uid = auth.user && auth.user.id;
+    if (!sb || !uid) return;
+    // 1) 이 기기에서만 남긴 기록을 계정으로 올리기
+    try {
+      const list = getHistory();
+      const local = list.filter((e) => e.activityId == null && (e.type === 'picked' || e.type === 'sung'));
+      const n = notes();
+      for (let i = 0; i < local.length; i += 100) {
+        const part = local.slice(i, i + 100);
+        const { data, error } = await sb.from('song_activity').insert(part.map((e) => ({ user_id: uid, song_id: String(e.id), event_type: e.type, occurred_at: e.at || new Date(`${e.date || today()}T12:00:00`).toISOString() }))).select('id');
+        if (error) throw error;
+        for (let j = 0; j < part.length; j++) {
+          const e = part[j], id = data && data[j] && data[j].id;
+          if (id == null) continue;
+          const old = noteKey(e);
+          if (n[old]) {
+            n['activity:' + id] = n[old]; delete n[old];
+            const x = n['activity:' + id];
+            await sb.from('song_performance_notes').upsert({ activity_id: id, user_id: uid, score: Number.isFinite(x.score) ? x.score : null, feedback: x.feedback || '', memo: x.memo || '', updated_at: new Date().toISOString() }, { onConflict: 'activity_id' });
+          }
+        }
+      }
+      write(KEY.notes, n);
+      try { localStorage.setItem('note:activity-migrated:' + uid, '1'); } catch (_) {}
+    } catch (e) { warn('upload history', e); }
+    // 2) 계정 기록 받아 오기
+    try {
+      const { data, error } = await sb.from('song_activity').select('id,song_id,event_type,occurred_at').eq('user_id', uid).order('occurred_at', { ascending: false }).limit(3000);
+      if (error) throw error;
+      const localDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+      const rows = (data || []).filter((r) => r.event_type === 'picked' || r.event_type === 'sung').map((r) => ({ id: String(r.song_id), type: r.event_type, at: r.occurred_at, date: localDay(r.occurred_at), activityId: r.id, eventKey: 'activity:' + r.id }));
+      write(KEY.history, rows.slice(0, 1000));
+      const { data: nd } = await sb.from('song_performance_notes').select('activity_id,score,feedback,memo').eq('user_id', uid).limit(3000);
+      const n = notes();
+      (nd || []).forEach((r) => { n['activity:' + r.activity_id] = { score: r.score == null ? null : Number(r.score), feedback: r.feedback || '', memo: r.memo || '' }; });
+      write(KEY.notes, n);
+    } catch (e) { warn('pull history', e); }
+    // 3) 책갈피 합치기
+    try {
+      const { data, error } = await sb.from('bookmarks').select('song_id').eq('user_id', uid);
+      if (error) throw error;
+      const remote = new Set((data || []).map((r) => String(r.song_id)));
+      const mine = favs();
+      const up = [...mine].filter((id) => !remote.has(id));
+      if (up.length) await sb.from('bookmarks').insert(up.map((song_id) => ({ user_id: uid, song_id })));
+      write(KEY.favorites, [...new Set([...remote, ...mine])]);
+    } catch (e) { warn('bookmarks', e); }
+    // 4) 내 숙련도 합치기 (계정 값이 우선)
+    try {
+      const { data, error } = await sb.from('user_song_skill').select('song_id,skill').eq('user_id', uid);
+      if (error) throw error;
+      const remote = {}; (data || []).forEach((r) => { remote[String(r.song_id)] = r.skill; });
+      const mine = mySkills();
+      const up = Object.keys(mine).filter((id) => !(id in remote) && SKILLS.includes(mine[id]) && mine[id] !== '모름');
+      if (up.length) await sb.from('user_song_skill').upsert(up.map((song_id) => ({ user_id: uid, song_id, skill: mine[song_id] })));
+      write(KEY.skills, { ...mine, ...remote });
+    } catch (e) { warn('skills', e); }
+    // 5) 미션 횟수, 이름, 건의 새 답변
+    try {
+      const { count } = await sb.from('note_mission_completions').select('id', { count: 'exact', head: true }).eq('user_id', uid);
+      const m = missionState(); m.done = Math.max(count || 0, 0); write(KEY.missions, m);
+    } catch (e) { warn('missions', e); }
+    try {
+      const { data } = await sb.from('note_profiles').select('nickname').eq('user_id', uid).maybeSingle();
+      auth.nickname = (data && data.nickname) || '';
+      if (auth.nickname) write(KEY.name, auth.nickname);
+    } catch (e) { warn('profile', e); }
+    try {
+      const { count } = await sb.from('note_suggestions').select('id', { count: 'exact', head: true }).eq('user_id', uid).eq('response_seen', false);
+      auth.unseen = count || 0;
+    } catch (e) { warn('suggest count', e); }
+    await loadPlaylists();
+  }
+
+  // 바뀔 때마다 계정에도 바로 저장 (로그인했을 때만)
+  const cloud = {
+    async activity(entry) {
+      const sb = auth.sb, uid = auth.user && auth.user.id;
+      if (!sb || !uid) return;
+      try {
+        const { data, error } = await sb.from('song_activity').insert({ user_id: uid, song_id: entry.id, event_type: entry.type, occurred_at: entry.at }).select('id').single();
+        if (error) throw error;
+        const list = getHistory(); const n = notes();
+        const hit = list.find((e) => e.eventKey === entry.eventKey);
+        const newKey = 'activity:' + data.id;
+        if (hit) { hit.activityId = data.id; hit.eventKey = newKey; write(KEY.history, list); }
+        if (n[entry.eventKey]) {
+          n[newKey] = n[entry.eventKey]; delete n[entry.eventKey]; write(KEY.notes, n);
+          const x = n[newKey];
+          await sb.from('song_performance_notes').upsert({ activity_id: data.id, user_id: uid, score: Number.isFinite(x.score) ? x.score : null, feedback: x.feedback || '', memo: x.memo || '', updated_at: new Date().toISOString() }, { onConflict: 'activity_id' });
+        }
+      } catch (e) { warn('save activity', e); }
+    },
+    async fav(id, on) {
+      const sb = auth.sb, uid = auth.user && auth.user.id;
+      if (!sb || !uid) return;
+      try {
+        const q = on ? sb.from('bookmarks').upsert({ user_id: uid, song_id: id }, { onConflict: 'user_id,song_id' }) : sb.from('bookmarks').delete().eq('user_id', uid).eq('song_id', id);
+        const { error } = await q; if (error) throw error;
+      } catch (e) { warn('save bookmark', e); }
+    },
+    async skill(id, v) {
+      const sb = auth.sb, uid = auth.user && auth.user.id;
+      if (!sb || !uid) return;
+      try {
+        const q = v ? sb.from('user_song_skill').upsert({ user_id: uid, song_id: id, skill: v, updated_at: new Date().toISOString() }) : sb.from('user_song_skill').delete().eq('user_id', uid).eq('song_id', id);
+        const { error } = await q; if (error) throw error;
+      } catch (e) { warn('save skill', e); }
+    },
+    async mission(songId, type) {
+      const sb = auth.sb, uid = auth.user && auth.user.id;
+      if (!sb || !uid) return;
+      try { await sb.from('note_mission_completions').insert({ user_id: uid, song_id: String(songId), mission_type: type }); } catch (e) { warn('save mission', e); }
+    },
+    async name(v) {
+      const sb = auth.sb, uid = auth.user && auth.user.id;
+      if (!sb || !uid) return;
+      try { const { error } = await sb.from('note_profiles').upsert({ user_id: uid, nickname: v, updated_at: new Date().toISOString() }); if (error) throw error; auth.nickname = v; } catch (e) { warn('save name', e); toast('이름을 계정에 저장하지 못했어요'); }
+    }
+  };
+
+  // ---------- 플레이리스트 (로그인 필요) ----------
+  async function loadPlaylists() {
+    const sb = auth.sb, uid = auth.user && auth.user.id;
+    if (!sb || !uid) return;
+    try {
+      const { data: lists, error } = await sb.from('note_playlists').select('id,name,owner_user_id,updated_at').order('updated_at', { ascending: false });
+      if (error) throw error;
+      const ids = (lists || []).map((p) => p.id);
+      let rows = [];
+      if (ids.length) {
+        const r = await sb.from('note_playlist_songs').select('id,playlist_id,song_id,position').in('playlist_id', ids).order('position', { ascending: true });
+        if (r.error) throw r.error;
+        rows = r.data || [];
+      }
+      auth.playlists = (lists || []).map((p) => ({ id: p.id, name: p.name, mine: p.owner_user_id === uid, songs: rows.filter((x) => x.playlist_id === p.id).map((x) => ({ row: x.id, id: String(x.song_id), pos: x.position })) }));
+      auth.plLoaded = true;
+    } catch (e) { warn('playlists', e); }
+  }
+  const plById = (id) => auth.playlists.find((p) => p.id === id);
+  async function plCreate(name) {
+    const { data, error } = await auth.sb.from('note_playlists').insert({ owner_user_id: auth.user.id, name }).select('id,name').single();
+    if (error) throw error;
+    auth.playlists.unshift({ id: data.id, name: data.name, mine: true, songs: [] });
+    return data.id;
+  }
+  async function plAdd(pid, songId) {
+    const p = plById(pid); if (!p || p.songs.some((x) => x.id === songId)) return;
+    const pos = p.songs.reduce((m, x) => Math.max(m, x.pos || 0), 0) + 1;
+    const { data, error } = await auth.sb.from('note_playlist_songs').insert({ playlist_id: pid, song_id: songId, position: pos, added_by: auth.user.id }).select('id').single();
+    if (error) throw error;
+    p.songs.push({ row: data.id, id: songId, pos });
+  }
+  async function plRemove(pid, songId) {
+    const p = plById(pid); const x = p && p.songs.find((y) => y.id === songId); if (!x) return;
+    const { error } = await auth.sb.from('note_playlist_songs').delete().eq('id', x.row);
+    if (error) throw error;
+    p.songs = p.songs.filter((y) => y !== x);
+  }
+  async function plMove(pid, songId, dir) {
+    const p = plById(pid); if (!p) return;
+    const i = p.songs.findIndex((y) => y.id === songId), j = i + dir;
+    if (i < 0 || j < 0 || j >= p.songs.length) return;
+    const a = p.songs[i], b = p.songs[j];
+    [p.songs[i], p.songs[j]] = [b, a];
+    p.songs.forEach((x, k) => { x.pos = k + 1; });
+    await Promise.all([a, b].map((x) => auth.sb.from('note_playlist_songs').update({ position: x.pos }).eq('id', x.row)));
   }
 
   // ---------- 곡 데이터 ----------
@@ -83,6 +298,7 @@
     const all = mySkills();
     if (!SKILLS.includes(v) || v === '모름') delete all[id]; else all[id] = v;
     write(KEY.skills, all);
+    cloud.skill(id, all[id] || null);
   }
 
   function coverHTML(s, size) {
@@ -101,6 +317,7 @@
     const f = favs();
     if (f.has(id)) { f.delete(id); toast('책갈피에서 뺐어요'); } else { f.add(id); toast('책갈피에 꽂았어요'); }
     write(KEY.favorites, [...f]);
+    cloud.fav(id, f.has(id));
     return f.has(id);
   }
 
@@ -119,6 +336,7 @@
       n[entry.eventKey] = { score: extra.score === '' ? null : Number(extra.score), feedback: '', memo: extra.memo || '' };
       write(KEY.notes, n);
     }
+    cloud.activity(entry);
     return entry;
   }
   function addViewStat(id) {
@@ -221,6 +439,7 @@
   function checkMissionAfterSung(s) {
     const m = missionState();
     if (missionFits(m.current, s)) {
+      cloud.mission(s.id, m.current.type);
       m.done = (m.done || 0) + 1; m.current = makeMission(); write(KEY.missions, m);
       setTimeout(() => toast(`미션 성공! 지금까지 ${m.done}번`), 900);
     }
@@ -404,6 +623,7 @@
             <button type="button" class="btn primary wide" data-sung="${esc(id)}">불렀어요</button>
             <button type="button" class="btn" data-queue="${esc(id)}">다음에 부를 곡</button>
             <button type="button" class="btn" data-fav="${esc(id)}" aria-pressed="${f}">${f ? '★ 책갈피됨' : '☆ 책갈피'}</button>
+            <button type="button" class="btn wide" style="height:44px;font-size:15px" data-pladd="${esc(id)}">+ 플레이리스트에 담기</button>
           </div>
           <section class="card">
             <dl class="info-list" style="margin:0">
@@ -444,6 +664,7 @@
         <span class="right"><button type="button" class="btn small" data-act="csv">CSV 저장</button></span></div>
       <div class="record-tools">
         <div class="seg" role="tablist" aria-label="기록 종류">${SEGS.map(([k, l]) => `<a role="tab" href="#/record/${k}" class="${k === seg ? 'on' : ''}" aria-selected="${k === seg}">${l}</a>`).join('')}</div>
+        ${seg === 'playlist' && auth.user ? '<button type="button" class="btn small primary" data-act="pl-new" style="margin-left:auto">+ 새 플레이리스트</button>' : ''}
         ${seg === 'diary' || seg === 'picks' ? `<select class="select" id="recSort" aria-label="정렬">${[['new', '날짜순 ▾'], ['old', '오래된순 ▾'], ...(seg === 'diary' ? [['score', '점수순 ▾']] : [])].map(([v, l]) => `<option value="${v}"${rec.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}
       </div>`;
     let body = '';
@@ -460,9 +681,7 @@
       const list = [...favs()].map((id) => BY_ID.get(id)).filter(Boolean);
       body = list.length ? `<div class="book-list"><div class="rows">${bookRows(list)}</div></div>` : '<p class="empty">책갈피한 곡이 없어요. 노래책에서 ☆를 눌러 보세요.</p>';
     } else {
-      body = `<section class="card"><p class="section-title">플레이리스트는 다음 단계에서 옮겨 와요</p>
-        <p class="muted" style="margin:0 0 14px;font-size:14px">로그인 기록과 함께 묶여 있어서, 지금은 예전 화면에서 그대로 쓸 수 있어요.</p>
-        <a class="btn" href="/legacy.html">예전 화면에서 열기 ›</a></section>`;
+      body = viewPlaylists();
     }
     return head + body;
   }
@@ -514,6 +733,7 @@
       <div class="stats-grid">
         <div class="stack">
           <section class="card"><p class="section-title">이번 달 랭킹 · 많이 부른 곡</p>${rank.length ? rankRows(rank, '번') : '<p class="muted" style="margin:0">이 달에 부른 곡이 없어요</p>'}</section>
+          ${auth.globalRank && auth.globalRank.length && ym === thisMonth() ? `<section class="card"><p class="section-title">모두의 랭킹 · 이번 달</p>${rankRows(auth.globalRank.slice(0, 5).map((r) => [String(r.song_id), Number(r.play_count)]), '번')}</section>` : ''}
           <section class="card"><p class="section-title">많이 열어 본 곡</p>${views.length ? rankRows(views, '회') : '<p class="muted" style="margin:0">아직 없어요</p>'}</section>
         </div>
         <div class="stack">
@@ -528,39 +748,267 @@
   }
 
   // ---------- 화면: 나 ----------
-  const SEASONS = [['', '기본'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
+  // ---------- 화면: 플레이리스트 ----------
+  const needLogin = (what) => `<section class="card stack" style="align-items:flex-start"><p class="section-title" style="margin:0">${what}은(는) 로그인하면 쓸 수 있어요</p><p class="muted" style="margin:0;font-size:14px">구글 계정으로 로그인하면 휴대폰과 PC에서 같이 보여요.</p><button type="button" class="btn google" data-act="login">G&nbsp; 구글로 로그인</button></section>`;
+  function plCovers(p) {
+    const ids = p.songs.slice(0, 4).map((x) => BY_ID.get(x.id)).filter(Boolean);
+    const cells = [0, 1, 2, 3].map((i) => { const s = ids[i]; if (!s) return '<i style="background:#27272D"></i>'; const c = COVER_COLORS[hash(s.id) % COVER_COLORS.length]; return s.img ? `<i style="background:${c} url('${esc(s.img)}') center/cover"></i>` : `<i style="background:${c}"></i>`; });
+    return `<span class="stackcov">${cells.join('')}</span>`;
+  }
+  function viewPlaylists() {
+    if (!auth.user) return needLogin('플레이리스트');
+    if (!auth.plLoaded) return '<p class="loading">플레이리스트를 불러오는 중…</p>';
+    if (!auth.playlists.length) return `<section class="card stack" style="align-items:flex-start"><p class="section-title" style="margin:0">아직 플레이리스트가 없어요</p><p class="muted" style="margin:0;font-size:14px">회식용, 연습용처럼 상황별로 곡을 모아 보세요.</p><button type="button" class="btn primary" data-act="pl-new">+ 새 플레이리스트</button></section>`;
+    return `<div class="card" style="padding:6px 20px">${auth.playlists.map((p) => `<a class="pl" href="#/playlist/${esc(p.id)}">${plCovers(p)}<span class="meta" style="flex:1;min-width:0"><strong style="display:block">${esc(p.name)}</strong><span class="muted" style="font-size:13px">${p.songs.length}곡${p.mine ? '' : ' · 함께 쓰는 목록'}</span></span><span class="chev">›</span></a>`).join('')}</div>`;
+  }
+  function viewPlaylist(id) {
+    if (!auth.user) return needLogin('플레이리스트');
+    if (!auth.plLoaded) return '<p class="loading">플레이리스트를 불러오는 중…</p>';
+    const p = plById(id);
+    if (!p) return `<a class="back" href="#/record/playlist">‹ 플레이리스트</a><p class="empty">플레이리스트를 찾을 수 없어요</p>`;
+    const songs = p.songs.map((x) => BY_ID.get(x.id)).filter(Boolean);
+    return `
+      <a class="back" href="#/record/playlist">‹ 플레이리스트</a>
+      <div class="page-head"><h1>${esc(p.name)}</h1><span class="sub">${songs.length}곡</span>
+        ${p.mine ? `<span class="right"><button type="button" class="btn small" data-act="pl-rename">이름 바꾸기</button><button type="button" class="btn small ghost" data-act="pl-delete">삭제</button></span>` : ''}</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <button type="button" class="btn primary" data-act="pl-pick" ${songs.length ? '' : 'disabled'}>이 목록에서 뽑기</button>
+        <button type="button" class="btn" data-act="pl-queue" ${songs.length ? '' : 'disabled'}>전부 다음에 부를 곡으로</button>
+      </div>
+      ${songs.length ? `<div class="rows">${songs.map((s, i) => `
+        <div class="row pl-row">
+          <a href="#/song/${esc(s.id)}" style="display:contents;color:inherit;text-decoration:none">${coverHTML(s)}<span class="meta"><span class="title">${esc(s.title)}</span><span class="artist">${esc(s.artist)}</span></span><span class="tj">${esc(tjOf(s))}</span></a>
+          <button type="button" class="mv" data-plmove="-1" data-song="${esc(s.id)}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="mv" data-plmove="1" data-song="${esc(s.id)}" aria-label="아래로" ${i === songs.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" class="mv" data-plremove="${esc(s.id)}" aria-label="목록에서 빼기">✕</button>
+        </div>`).join('')}</div>` : '<p class="empty">곡 정보에서 “+ 플레이리스트에 담기”를 눌러 곡을 넣어 보세요.</p>'}`;
+  }
+  function openPlSheet(songId) {
+    if (!auth.user) { toast('플레이리스트는 로그인하면 쓸 수 있어요'); location.hash = '#/me'; return; }
+    const s = BY_ID.get(songId); if (!s) return;
+    const dlg = $('#sheet');
+    dlg.innerHTML = `
+      <form method="dialog">
+        <h2>플레이리스트에 담기</h2>
+        <span class="muted" style="font-size:14px;margin-top:-8px">${esc(s.title)}</span>
+        ${auth.playlists.filter((p) => p).map((p) => `<label class="check"><input type="checkbox" name="pl" value="${esc(p.id)}" ${p.songs.some((x) => x.id === songId) ? 'checked' : ''}>${esc(p.name)}</label>`).join('') || '<p class="muted" style="margin:0">아직 플레이리스트가 없어요</p>'}
+        <button type="button" class="btn" data-act="pl-new-in-sheet">+ 새 플레이리스트</button>
+        <div class="s-actions"><button class="btn ghost" value="cancel">닫기</button><button class="btn primary" value="save">담기</button></div>
+      </form>`;
+    dlg.onclose = async () => {
+      if (dlg.returnValue !== 'save') return;
+      const want = new Set([...dlg.querySelectorAll('input[name=pl]:checked')].map((x) => x.value));
+      try {
+        for (const p of auth.playlists) {
+          const has = p.songs.some((x) => x.id === songId);
+          if (want.has(p.id) && !has) await plAdd(p.id, songId);
+          if (!want.has(p.id) && has) await plRemove(p.id, songId);
+        }
+        toast('플레이리스트에 반영했어요');
+      } catch (e) { warn('playlist save', e); toast('저장하지 못했어요. 잠시 뒤 다시 해 주세요'); }
+      render();
+    };
+    dlg.dataset.song = songId;
+    dlg.returnValue = '';
+    dlg.showModal();
+  }
+
+  // ---------- 화면: 건의함 ----------
+  const SUG_CATS = ['기능 제안', '버그 신고', '디자인/사용성', '기타'];
+  const SUG_STATUS = ['접수', '검토 중', '진행 예정', '반영 완료', '보류'];
+  const sug = { mine: null, all: null, loading: false };
+  async function loadSuggestions() {
+    if (!auth.sb || !auth.user || sug.loading) return;
+    sug.loading = true;
+    try {
+      const { data, error } = await auth.sb.from('note_suggestions').select('id,user_id,title,body,category,status,admin_response,response_seen,created_at').order('created_at', { ascending: false }).limit(200);
+      if (error) throw error;
+      sug.mine = (data || []).filter((r) => r.user_id === auth.user.id);
+      sug.all = auth.admin ? (data || []) : null;
+      const unseen = sug.mine.filter((r) => r.response_seen === false).map((r) => r.id);
+      if (unseen.length) { await auth.sb.from('note_suggestions').update({ response_seen: true }).in('id', unseen); auth.unseen = 0; }
+    } catch (e) { warn('suggestions', e); sug.mine = sug.mine || []; }
+    sug.loading = false;
+    if (route().tab === 'suggest') render();
+  }
+  function sugCard(r, admin) {
+    const done = r.status === '반영 완료';
+    return `<section class="card">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="status${done ? ' done' : ''}">${esc(r.status)}</span><span class="muted" style="font-size:13px">${esc(r.category)} · ${esc(dayLabel(String(r.created_at).slice(0, 10)))}</span></div>
+      <strong style="display:block;margin-top:8px">${esc(r.title)}</strong>
+      <p class="muted" style="margin:6px 0 0;font-size:14px;white-space:pre-wrap">${esc(r.body)}</p>
+      ${r.admin_response && !admin ? `<div class="reply"><b>답변</b> · ${esc(r.admin_response)}</div>` : ''}
+      ${admin ? `<div class="stack" style="margin-top:12px;gap:8px">
+        <label class="field">상태<select data-sug-status="${r.id}">${SUG_STATUS.map((x) => `<option${x === r.status ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label class="field">답변<textarea data-sug-reply="${r.id}" maxlength="1000" placeholder="답변을 적어 주세요">${esc(r.admin_response || '')}</textarea></label>
+        <button type="button" class="btn small primary" style="align-self:flex-end" data-sug-save="${r.id}">답변 저장</button></div>` : ''}
+    </section>`;
+  }
+  function viewSuggest() {
+    const head = `<a class="back" href="#/me">‹ 나</a><div class="page-head"><h1>건의함</h1><span class="sub">바라는 점이나 고장 난 곳을 알려 주세요</span></div>`;
+    if (!auth.ready) return head + '<p class="loading">불러오는 중…</p>';
+    if (!auth.user) return head + needLogin('건의함');
+    if (sug.mine == null) { loadSuggestions(); return head + '<p class="loading">불러오는 중…</p>'; }
+    const others = (sug.all || []).filter((r) => r.user_id !== auth.user.id);
+    return head + `
+      <div class="g2">
+        <form class="card stack" id="sugForm">
+          <label class="field">분류<select name="category">${SUG_CATS.map((c) => `<option>${c}</option>`).join('')}</select></label>
+          <label class="field">제목<input name="title" maxlength="100" required placeholder="한 줄로 적어 주세요"></label>
+          <label class="field">내용<textarea name="body" maxlength="2000" required placeholder="어떤 화면에서, 무엇을 했을 때"></textarea></label>
+          <button type="submit" class="btn primary">보내기</button>
+        </form>
+        <div class="stack">
+          <p class="section-title" style="margin:4px 0 0">내가 보낸 건의</p>
+          ${sug.mine.length ? sug.mine.map((r) => sugCard(r, false)).join('') : '<p class="muted" style="margin:0">아직 보낸 건의가 없어요</p>'}
+          ${auth.admin ? `<p class="section-title" style="margin:12px 0 0">받은 건의 <span class="badge-admin">관리자</span></p>${others.length ? others.map((r) => sugCard(r, true)).join('') : '<p class="muted" style="margin:0">받은 건의가 없어요</p>'}` : ''}
+        </div>
+      </div>`;
+  }
+
+  // ---------- 화면: 패치노트 ----------
+  const PATCHES = [
+    ['v0.49.0', '2026-11-27', ['구글 로그인을 새 화면으로 옮겼어요. 기록·책갈피·숙련도·미션이 휴대폰과 PC에 같이 저장돼요.', '숙련도를 사람마다 직접 정해요. 처음엔 모두 ‘모름’이에요.', '플레이리스트, 건의함, 사진으로 화면 색, 계절 자동 테마가 생겼어요.', '예전 화면을 정리했어요.']],
+    ['v0.48.0', '2026-11-27', ['휴대폰과 PC를 같은 구성(뽑기 · 노래책 · 기록 · 통계 · 나)으로 바꿨어요.', '다음에 부를 곡 막대, 점수·메모 남기기, 내 노래방 키, 랜덤 미션.']],
+    ['v0.47.1', '2026-11-27', ['곡 사진(앨범 사진)을 다시 보여 줘요.']],
+    ['v0.47.0', '2026-11-27', ['노래책을 새 저장소(Supabase)에서 읽어요.']]
+  ];
+  function viewPatch() {
+    return `<a class="back" href="#/me">‹ 나</a><div class="page-head"><h1>패치노트</h1></div>
+      <div class="stack">${PATCHES.map(([v, d, items], i) => `<section class="card"><div style="display:flex;gap:10px;align-items:baseline"><strong style="font-size:18px">${v}</strong><span class="muted" style="font-size:13px">${d}</span>${i === 0 ? '<span class="status done">새 버전</span>' : ''}</div><ul style="margin:10px 0 0;padding-left:20px;color:var(--text);font-size:15px;line-height:1.7">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  }
+
+  // ---------- 사진으로 화면 색 ----------
+  const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+  function hsl2rgb(h, s, l) { if (!s) return [l * 255, l * 255, l * 255]; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; const t = (x) => { x = (x + 1) % 1; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 1 / 2 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; }; return [t(h + 1 / 3) * 255, t(h) * 255, t(h - 1 / 3) * 255]; }
+  function paletteFromImage(img) {
+    const c = document.createElement('canvas'); const W = 64; c.width = W; c.height = W;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, W);
+    const px = x.getImageData(0, 0, W, W).data; const buckets = new Map();
+    for (let i = 0; i < px.length; i += 4) { const k = (px[i] >> 4) + ',' + (px[i + 1] >> 4) + ',' + (px[i + 2] >> 4); const b = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0 }; b.n++; b.r += px[i]; b.g += px[i + 1]; b.b += px[i + 2]; buckets.set(k, b); }
+    const cols = [...buckets.values()].map((b) => [b.r / b.n, b.g / b.n, b.b / b.n, b.n]);
+    const dominant = cols.slice().sort((a, b) => b[3] - a[3])[0];
+    const vivid = cols.filter((v) => v[3] > 6).map((v) => ({ v, hsl: rgb2hsl(v[0], v[1], v[2]) })).sort((a, b) => (b.hsl[1] * Math.log(b.v[3])) - (a.hsl[1] * Math.log(a.v[3])))[0];
+    const [dh, ds] = rgb2hsl(dominant[0], dominant[1], dominant[2]);
+    let [ah, as] = vivid ? vivid.hsl : [dh, ds];
+    as = Math.max(as, 0.45);
+    const accent = hsl2rgb(ah, Math.min(as, 0.85), 0.62);
+    const bg = hsl2rgb(dh, Math.min(ds, 0.35), 0.07), card = hsl2rgb(dh, Math.min(ds, 0.3), 0.12), card2 = hsl2rgb(dh, Math.min(ds, 0.25), 0.17), next = hsl2rgb(ah, Math.min(as, 0.45), 0.15);
+    return { accent: hex(...accent), onAccent: lum(accent) > 0.35 ? '#0B0B0D' : '#FFFFFF', bg: hex(...bg), card: hex(...card), card2: hex(...card2), next: hex(...next), nextText: hex(...hsl2rgb(ah, 0.25, 0.8)) };
+  }
+  function applyPhoto() {
+    const p = read(KEY.photo, null);
+    const root = document.documentElement.style;
+    const map = { '--accent': 'accent', '--on-accent': 'onAccent', '--bg': 'bg', '--card': 'card', '--card2': 'card2', '--seg-on': 'card2', '--next-bg': 'next', '--next-text': 'nextText' };
+    Object.entries(map).forEach(([v, k]) => { if (p && p[k]) root.setProperty(v, p[k]); else root.removeProperty(v); });
+    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = (p && p.bg) || '#111113';
+  }
+  function pickPhoto() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const url = URL.createObjectURL(f); const img = new Image();
+      img.onload = () => {
+        try {
+          const pal = paletteFromImage(img);
+          const c = document.createElement('canvas'); const r = Math.min(1, 240 / Math.max(img.naturalWidth, img.naturalHeight));
+          c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          pal.thumb = c.toDataURL('image/jpeg', 0.7);
+          write(KEY.photo, pal); applyPhoto(); render(); toast('사진 색으로 바꿨어요');
+        } catch (e) { warn('photo', e); toast('이 사진에서는 색을 뽑지 못했어요'); }
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => { toast('사진을 열지 못했어요'); URL.revokeObjectURL(url); };
+      img.src = url;
+    };
+    inp.click();
+  }
+
+  // ---------- 곡 추가 (관리자) ----------
+  function itunesCover(term) {
+    return new Promise((ok) => {
+      const cb = 'otrItunes' + Date.now();
+      const el = document.createElement('script');
+      const done = (v) => { delete window[cb]; el.remove(); ok(v); };
+      window[cb] = (res) => { const r = res && res.results && res.results.find((x) => x.artworkUrl100); done(r ? r.artworkUrl100.replace('100x100bb', '600x600bb') : ''); };
+      el.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=5&country=JP&callback=${cb}`;
+      el.onerror = () => done('');
+      setTimeout(() => window[cb] && done(''), 6000);
+      document.head.appendChild(el);
+    });
+  }
+  async function addSong(form) {
+    const title = form.title.value.trim(), artist = form.artist.value.trim(), tj = form.tj.value.trim(), genre = form.genre.value.trim();
+    if (!title || !tj) { toast('TJ 번호와 제목을 적어 주세요'); return; }
+    if (SONGS.some((s) => String(s.tj) === tj)) { if (!window.confirm(`TJ ${tj}번은 이미 노래책에 있어요. 그래도 넣을까요?`)) return; }
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '넣는 중…';
+    try {
+      const { data, error } = await auth.sb.from('songs').insert({ title, artist, tj_number: tj, genre }).select('id,created_at').single();
+      if (error) throw error;
+      const song = { id: String(data.id), title, artist, tj, genre: genre ? genre.split(',').map((x) => x.trim()).filter(Boolean) : [], skill: '', cover: [], mr: '', note: '', namuUrl: '', img: '', created: data.created_at, _q: norm([title, artist, tj].join(' ')) };
+      SONGS.unshift(song); BY_ID.set(song.id, song);
+      const img = await itunesCover(`${title.replace(/\s*\(.*?\)\s*/g, ' ')} ${artist.replace(/\s*\(.*?\)\s*/g, ' ')}`.trim());
+      if (img) { await auth.sb.from('songs').update({ cover_url: img, cover_source: 'itunes:admin' }).eq('id', song.id); song.img = img; }
+      toast(img ? '노래책에 넣고 앨범 사진도 찾았어요' : '노래책에 넣었어요 (앨범 사진은 못 찾았어요)');
+      form.reset();
+    } catch (e) { warn('add song', e); toast('넣지 못했어요: ' + (e.message || '알 수 없는 문제')); }
+    btn.disabled = false; btn.textContent = '노래책에 넣기';
+  }
+
+  const SEASONS = [['auto', '자동(계절 따라)'], ['', '기본'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
   function viewMe() {
-    const name = read(KEY.name, '') || '';
+    const name = (auth.user && auth.nickname) || read(KEY.name, '') || '';
     const m = metrics();
     const season = read(KEY.season, '') || '';
+    const photo = read(KEY.photo, null);
     const installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-    return `
-      <div class="page-head"><h1>나</h1></div>
-      <div class="me-grid">
-        <div class="stack">
+    const swatches = [['배경', '--bg'], ['카드', '--card'], ['버튼', '--accent'], ['보조', '--card2'], ['글씨', '--text']];
+    const profile = auth.user ? `
           <section class="card profile">
             <span class="avatar" aria-hidden="true">${esc((name || '나').trim()[0])}</span>
             <span class="p-text"><strong>${esc(name || '이름을 정해 주세요')}</strong><span>${esc(tierOf(m))} · 부른 곡 ${m.sung} · 책갈피 ${m.bookmarks}</span></span>
             <button type="button" class="btn small" data-act="name">수정</button>
-          </section>
+          </section>` : `
+          <section class="card stack" style="align-items:stretch">
+            <div class="profile"><span class="avatar" style="background:var(--card2)" aria-hidden="true">?</span><span class="p-text"><strong>로그인하면</strong><span>기록·책갈피·숙련도가 휴대폰과 PC에 같이 저장돼요</span></span></div>
+            <button type="button" class="btn google" data-act="login" ${auth.ready ? '' : 'disabled'}>G&nbsp; 구글로 로그인</button>
+          </section>`;
+    return `
+      <div class="page-head"><h1>나</h1></div>
+      <div class="me-grid">
+        <div class="stack">
+          ${profile}
           <section class="card menu-list" style="padding:6px 0">
-            <a href="/legacy.html"><span class="k">로그인 · 기기 간 동기화</span><span class="v">예전 화면</span><span class="chev">›</span></a>
-            <a href="/legacy.html"><span class="k">건의함</span><span class="v">예전 화면</span><span class="chev">›</span></a>
-            <a href="/legacy.html"><span class="k">패치노트</span><span class="v">v0.48.0</span><span class="chev">›</span></a>
+            <a href="#/suggest"><span class="k">건의함</span><span class="v${auth.unseen ? ' accent' : ''}">${auth.unseen ? `새 답변 ${auth.unseen}` : ''}</span><span class="chev">›</span></a>
+            <a href="#/patch"><span class="k">패치노트</span><span class="v">${PATCHES[0][0]}</span><span class="chev">›</span></a>
             ${installed ? '' : '<a href="/install.html"><span class="k">앱으로 설치</span><span class="v"></span><span class="chev">›</span></a>'}
             <button type="button" data-act="csv"><span class="k">기록 내보내기</span><span class="v">CSV</span><span class="chev">›</span></button>
           </section>
-          <p class="note">새 화면은 이 기기에 기록을 저장해요. 예전 화면과 같은 기록을 같이 써요.</p>
+          ${auth.user ? `<p class="note">구글 계정으로 로그인됨 · 휴대폰과 PC에 같이 저장돼요</p><button type="button" class="btn ghost" style="align-self:flex-start" data-act="logout">로그아웃</button>` : '<p class="note">로그인하지 않으면 이 기기에만 저장돼요.</p>'}
         </div>
         <div class="stack">
+          ${auth.admin ? `
+          <form class="card stack" id="addSongForm">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="section-title" style="margin:0">곡 추가</span><span class="badge-admin">관리자만 보여요</span></div>
+            <div class="form-2"><label class="field">TJ 번호<input name="tj" inputmode="numeric" maxlength="10" required></label><label class="field">제목<input name="title" maxlength="200" required placeholder="곡 제목 (한국어 뜻)"></label></div>
+            <div class="form-2 even"><label class="field">가수<input name="artist" maxlength="200" placeholder="가수"></label><label class="field">장르<select name="genre"><option value="">고르기</option>${allGenres().map((g) => `<option>${esc(g)}</option>`).join('')}</select></label></div>
+            <p class="muted" style="margin:0;font-size:13px">앨범 사진은 저장하면 자동으로 찾아 넣어요.</p>
+            <button type="submit" class="btn primary" style="align-self:flex-end">노래책에 넣기</button>
+          </form>` : ''}
           <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">계절 테마</span><span class="muted" style="font-size:13px">강조색이 바뀌어요</span></div>
-            <div class="chips">${SEASONS.map(([v, l]) => `<button type="button" class="chip" aria-pressed="${season === v}" data-season="${v}">${l}</button>`).join('')}</div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">화면 색</span><span class="muted" style="font-size:13px">내 사진에서 색을 뽑아요</span></div>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+              ${photo && photo.thumb ? `<img class="photo" src="${esc(photo.thumb)}" alt="고른 사진">` : '<span class="photo empty-photo">사진 없음</span>'}
+              <div style="display:flex;gap:8px">${swatches.map(([l, v]) => `<span class="sw"><i style="background:var(${v})"></i>${l}</span>`).join('')}</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn small" data-act="photo">사진 고르기</button>${photo ? '<button type="button" class="btn small ghost" data-act="photo-reset">기본 색으로</button>' : ''}</div>
           </section>
           <section class="card">
-            <p class="section-title">사진으로 화면 색 · 곡 추가(관리자)</p>
-            <p class="muted" style="margin:0 0 14px;font-size:14px">다음 단계에서 새 화면으로 옮겨 와요. 그때까지는 예전 화면에서 쓸 수 있어요.</p>
-            <a class="btn" href="/legacy.html">예전 화면 열기 ›</a>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">계절 테마</span><span class="muted" style="font-size:13px">${photo ? '사진 색을 쓰는 동안은 쉬어요' : '강조색이 바뀌어요'}</span></div>
+            <div class="chips">${SEASONS.map(([v, l]) => `<button type="button" class="chip" aria-pressed="${season === v}" data-season="${v}">${l}</button>`).join('')}</div>
           </section>
         </div>
       </div>`;
@@ -573,13 +1021,17 @@
   }
   let lastTab = '';
   function render() {
+    if (!SONGS.length) return;
     const { tab, arg } = route();
     const view = $('#view');
-    const html = { pick: viewPick, book: viewBook, song: () => viewSong(arg), record: () => viewRecord(arg), stats: viewStats, me: viewMe }[tab];
+    const html = { pick: viewPick, book: viewBook, song: () => viewSong(arg), record: () => viewRecord(arg), playlist: () => viewPlaylist(arg), stats: viewStats, me: viewMe, suggest: viewSuggest, patch: viewPatch }[tab];
     view.innerHTML = html ? html() : viewPick();
-    const active = tab === 'song' ? (lastTab || 'book') : tab;
+    const parent = { playlist: 'record', suggest: 'me', patch: 'me' };
+    const active = tab === 'song' ? (lastTab || 'book') : (parent[tab] || tab);
+    const rail = $('#railLists');
+    if (rail) rail.innerHTML = auth.user && auth.playlists.length ? `<div class="rail-title">내 플레이리스트</div>${auth.playlists.slice(0, 12).map((p) => `<a href="#/playlist/${esc(p.id)}">${esc(p.name)}</a>`).join('')}` : '';
     document.querySelectorAll('.tabs a[data-tab]').forEach((a) => { const on = a.dataset.tab === active; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (tab !== 'song') lastTab = tab;
+    if (tab !== 'song') lastTab = parent[tab] || tab;
     renderNextBar();
   }
   let lastRouteKey = '';
@@ -614,6 +1066,19 @@
       if (d.pf) set.favOnly = !set.favOnly;
       write(KEY.pick, set); render(); return;
     }
+    if (d.pladd) { ev.preventDefault(); openPlSheet(d.pladd); return; }
+    if (d.plmove) { plMove(route().arg, d.song, Number(d.plmove)).catch((e) => { warn('move', e); toast('순서를 바꾸지 못했어요'); }).then(render); render(); return; }
+    if (d.plremove) { plRemove(route().arg, d.plremove).then(() => { toast('목록에서 뺐어요'); render(); }).catch((e) => { warn('remove', e); toast('빼지 못했어요'); }); return; }
+    if (d.sugSave) {
+      const id = Number(d.sugSave); const status = $(`[data-sug-status="${id}"]`).value; const reply = $(`[data-sug-reply="${id}"]`).value.trim();
+      const row = (sug.all || []).find((r) => r.id === id);
+      auth.sb.from('note_suggestions').update({ status, admin_response: reply || null, response_seen: false }).eq('id', id).then(({ error }) => {
+        if (error) { warn('sug save', error); toast('저장하지 못했어요'); return; }
+        if (row) { row.status = status; row.admin_response = reply; }
+        toast('답변을 저장했어요'); render();
+      });
+      return;
+    }
     if (d.skill !== undefined) { setMySkill(route().arg, d.skill); render(); toast(`내 숙련도: ${d.skill}`); return; }
     if (d.bg !== undefined) { book.genre = book.genre === d.bg ? '' : d.bg; book.limit = 60; render(); return; }
     const act = d.act;
@@ -626,7 +1091,34 @@
     else if (act === 'key-mode') { const k = getKey(arg); const order = ['basic', 'male', 'female']; const mode = order[(order.indexOf(k.mode) + 1) % 3]; setKey(arg, { mode, shift: mode === 'basic' ? 0 : k.shift }); render(); }
     else if (act === 'key-up' || act === 'key-down') { const k = getKey(arg); setKey(arg, { mode: k.mode, shift: k.shift + (act === 'key-up' ? 1 : -1) }); render(); }
     else if (act === 'csv') exportCSV();
-    else if (act === 'name') { const cur = read(KEY.name, '') || ''; const v = window.prompt('불릴 이름을 적어 주세요', cur); if (v != null) { write(KEY.name, v.trim().slice(0, 20)); render(); } }
+    else if (act === 'name') { const cur = auth.nickname || read(KEY.name, '') || ''; const v = window.prompt('불릴 이름을 적어 주세요', cur); if (v != null && v.trim()) { const nv = v.trim().slice(0, 20); write(KEY.name, nv); cloud.name(nv).then(render); render(); } }
+    else if (act === 'login') signIn();
+    else if (act === 'logout') signOut();
+    else if (act === 'photo') pickPhoto();
+    else if (act === 'photo-reset') { try { localStorage.removeItem(KEY.photo); } catch (_) {} applyPhoto(); render(); toast('기본 색으로 돌렸어요'); }
+    else if (act === 'pl-new' || act === 'pl-new-in-sheet') {
+      const nm = window.prompt('새 플레이리스트 이름', ''); if (!nm || !nm.trim()) return;
+      plCreate(nm.trim().slice(0, 50)).then(async (pid) => {
+        if (act === 'pl-new-in-sheet') { const sid = $('#sheet').dataset.song; $('#sheet').close(); await plAdd(pid, sid); toast('새 플레이리스트에 담았어요'); render(); }
+        else location.hash = '#/playlist/' + pid;
+      }).catch((e) => { warn('pl new', e); toast('만들지 못했어요'); });
+    }
+    else if (act === 'pl-rename') { const p = plById(arg); const nm = p && window.prompt('새 이름', p.name); if (!nm || !nm.trim()) return; auth.sb.from('note_playlists').update({ name: nm.trim().slice(0, 50), updated_at: new Date().toISOString() }).eq('id', p.id).then(({ error }) => { if (error) { toast('바꾸지 못했어요'); return; } p.name = nm.trim().slice(0, 50); render(); }); }
+    else if (act === 'pl-delete') { const p = plById(arg); if (!p || !window.confirm(`‘${p.name}’ 플레이리스트를 지울까요? 곡은 노래책에 그대로 있어요.`)) return; (async () => { await auth.sb.from('note_playlist_songs').delete().eq('playlist_id', p.id); const { error } = await auth.sb.from('note_playlists').delete().eq('id', p.id); if (error) { toast('지우지 못했어요'); return; } auth.playlists = auth.playlists.filter((x) => x !== p); location.hash = '#/record/playlist'; toast('지웠어요'); })(); }
+    else if (act === 'pl-pick') { const p = plById(arg); const ids = p ? p.songs.map((x) => x.id).filter((id) => BY_ID.has(id)) : []; if (!ids.length) return; lastPick = ids[Math.floor(Math.random() * ids.length)]; addHistory(lastPick, 'picked'); location.hash = '#/pick'; }
+    else if (act === 'pl-queue') { const p = plById(arg); if (!p) return; const q = queue(); p.songs.forEach((x) => { if (BY_ID.has(x.id) && !q.includes(x.id)) q.push(x.id); }); write(KEY.queue, q); renderNextBar(); toast(`대기 ${q.length}곡이 됐어요`); }
+  });
+  document.addEventListener('submit', (ev) => {
+    if (ev.target.id === 'addSongForm') { ev.preventDefault(); addSong(ev.target); }
+    if (ev.target.id === 'sugForm') {
+      ev.preventDefault();
+      const f = ev.target; const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      auth.sb.from('note_suggestions').insert({ user_id: auth.user.id, category: f.category.value, title: f.title.value.trim().slice(0, 100), body: f.body.value.trim().slice(0, 2000) }).then(({ error }) => {
+        btn.disabled = false;
+        if (error) { warn('sug send', error); toast('보내지 못했어요. 잠시 뒤 다시 해 주세요'); return; }
+        toast('건의를 보냈어요. 고마워요!'); sug.mine = null; render();
+      });
+    }
   });
   let searchTimer = 0;
   document.addEventListener('input', (ev) => {
@@ -642,23 +1134,30 @@
   });
 
   function applySeason() {
-    const s = read(KEY.season, '') || '';
+    let s = read(KEY.season, '') || '';
+    if (s === 'auto') { const mo = new Date().getMonth() + 1; s = mo >= 3 && mo <= 5 ? 'spring' : mo <= 8 && mo >= 6 ? 'summer' : mo >= 9 && mo <= 11 ? 'autumn' : 'winter'; }
     if (s) document.documentElement.dataset.season = s; else delete document.documentElement.dataset.season;
   }
 
   // ---------- 시작 ----------
   async function start() {
-    applySeason();
+    applySeason(); applyPhoto();
+    const authReturn = /access_token=|error_description=/.test(location.hash);
+    const authP = initAuth().then(loadGlobalRank);
     try {
       await loadSongs();
     } catch (e) {
-      $('#view').innerHTML = `<p class="empty">노래책을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.<br><a href="/legacy.html">예전 화면 열기</a></p>`;
+      $('#view').innerHTML = '<p class="empty">노래책을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>';
       return;
     }
+    if (authReturn) await authP;
     if (!location.hash) window.history.replaceState(null, '', '#/pick');
     window.addEventListener('hashchange', onRoute);
     onRoute();
   }
-  // getHistory() 이름과 브라우저 history가 겹치지 않게 window.history를 씀
+  async function loadGlobalRank() {
+    if (!auth.sb) return;
+    try { const { data, error } = await auth.sb.rpc('get_global_monthly_song_ranking'); if (error) throw error; auth.globalRank = (data || []).filter((r) => BY_ID.has(String(r.song_id)) || !SONGS.length); if (route().tab === 'stats') render(); } catch (e) { warn('global rank', e); }
+  }
   start();
 })();

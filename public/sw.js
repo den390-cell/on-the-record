@@ -1,5 +1,5 @@
-const CACHE_NAME = 'otr-app-shell-v2';
-const APP_SHELL = ['/', '/app.css?v=0.48.0', '/app.js?v=0.48.0'];
+const CACHE_NAME = 'otr-app-shell-v3';
+const APP_SHELL = ['/', '/app.css?v=0.49.0', '/app.js?v=0.49.0'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -29,11 +29,11 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
         if (response && response.ok) {
           const cache = await caches.open(CACHE_NAME);
-          cache.put(url.pathname === '/legacy.html' ? '/legacy.html' : '/', response.clone()).catch(() => {});
+          cache.put('/', response.clone()).catch(() => {});
         }
         return response;
       } catch (_) {
-        const cached = await caches.match(url.pathname === '/legacy.html' ? '/legacy.html' : '/');
+        const cached = await caches.match('/');
         if (cached) return cached;
         return new Response('On The Record에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.', {
           status: 503,
