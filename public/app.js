@@ -868,6 +868,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.50.0', '2026-11-27', ['관리자 전용 ‘곡 관리’ 페이지가 생겼어요. 곡 추가·고치기·지우기와 앨범 사진 고르기를 한곳에서 해요.']],
     ['v0.49.0', '2026-11-27', ['구글 로그인을 새 화면으로 옮겼어요. 기록·책갈피·숙련도·미션이 휴대폰과 PC에 같이 저장돼요.', '숙련도를 사람마다 직접 정해요. 처음엔 모두 ‘모름’이에요.', '플레이리스트, 건의함, 사진으로 화면 색, 계절 자동 테마가 생겼어요.', '예전 화면을 정리했어요.']],
     ['v0.48.0', '2026-11-27', ['휴대폰과 PC를 같은 구성(뽑기 · 노래책 · 기록 · 통계 · 나)으로 바꿨어요.', '다음에 부를 곡 막대, 점수·메모 남기기, 내 노래방 키, 랜덤 미션.']],
     ['v0.47.1', '2026-11-27', ['곡 사진(앨범 사진)을 다시 보여 줘요.']],
@@ -927,37 +928,6 @@
     inp.click();
   }
 
-  // ---------- 곡 추가 (관리자) ----------
-  function itunesCover(term) {
-    return new Promise((ok) => {
-      const cb = 'otrItunes' + Date.now();
-      const el = document.createElement('script');
-      const done = (v) => { delete window[cb]; el.remove(); ok(v); };
-      window[cb] = (res) => { const r = res && res.results && res.results.find((x) => x.artworkUrl100); done(r ? r.artworkUrl100.replace('100x100bb', '600x600bb') : ''); };
-      el.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=5&country=JP&callback=${cb}`;
-      el.onerror = () => done('');
-      setTimeout(() => window[cb] && done(''), 6000);
-      document.head.appendChild(el);
-    });
-  }
-  async function addSong(form) {
-    const title = form.title.value.trim(), artist = form.artist.value.trim(), tj = form.tj.value.trim(), genre = form.genre.value.trim();
-    if (!title || !tj) { toast('TJ 번호와 제목을 적어 주세요'); return; }
-    if (SONGS.some((s) => String(s.tj) === tj)) { if (!window.confirm(`TJ ${tj}번은 이미 노래책에 있어요. 그래도 넣을까요?`)) return; }
-    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '넣는 중…';
-    try {
-      const { data, error } = await auth.sb.from('songs').insert({ title, artist, tj_number: tj, genre }).select('id,created_at').single();
-      if (error) throw error;
-      const song = { id: String(data.id), title, artist, tj, genre: genre ? genre.split(',').map((x) => x.trim()).filter(Boolean) : [], skill: '', cover: [], mr: '', note: '', namuUrl: '', img: '', created: data.created_at, _q: norm([title, artist, tj].join(' ')) };
-      SONGS.unshift(song); BY_ID.set(song.id, song);
-      const img = await itunesCover(`${title.replace(/\s*\(.*?\)\s*/g, ' ')} ${artist.replace(/\s*\(.*?\)\s*/g, ' ')}`.trim());
-      if (img) { await auth.sb.from('songs').update({ cover_url: img, cover_source: 'itunes:admin' }).eq('id', song.id); song.img = img; }
-      toast(img ? '노래책에 넣고 앨범 사진도 찾았어요' : '노래책에 넣었어요 (앨범 사진은 못 찾았어요)');
-      form.reset();
-    } catch (e) { warn('add song', e); toast('넣지 못했어요: ' + (e.message || '알 수 없는 문제')); }
-    btn.disabled = false; btn.textContent = '노래책에 넣기';
-  }
-
   const SEASONS = [['auto', '자동(계절 따라)'], ['', '기본'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
   function viewMe() {
     const name = (auth.user && auth.nickname) || read(KEY.name, '') || '';
@@ -991,13 +961,9 @@
         </div>
         <div class="stack">
           ${auth.admin ? `
-          <form class="card stack" id="addSongForm">
-            <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="section-title" style="margin:0">곡 추가</span><span class="badge-admin">관리자만 보여요</span></div>
-            <div class="form-2"><label class="field">TJ 번호<input name="tj" inputmode="numeric" maxlength="10" required></label><label class="field">제목<input name="title" maxlength="200" required placeholder="곡 제목 (한국어 뜻)"></label></div>
-            <div class="form-2 even"><label class="field">가수<input name="artist" maxlength="200" placeholder="가수"></label><label class="field">장르<select name="genre"><option value="">고르기</option>${allGenres().map((g) => `<option>${esc(g)}</option>`).join('')}</select></label></div>
-            <p class="muted" style="margin:0;font-size:13px">앨범 사진은 저장하면 자동으로 찾아 넣어요.</p>
-            <button type="submit" class="btn primary" style="align-self:flex-end">노래책에 넣기</button>
-          </form>` : ''}
+          <a class="card" href="/admin.html" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)">
+            <span style="flex:1"><span style="display:flex;gap:8px;align-items:center"><strong style="font-size:16px">곡 관리</strong><span class="badge-admin">관리자</span></span><span class="muted" style="font-size:13px">곡 추가 · 고치기 · 지우기 · 사진 고르기</span></span><span class="chev" style="color:var(--chev)">›</span>
+          </a>` : ''}
           <section class="card">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">화면 색</span><span class="muted" style="font-size:13px">내 사진에서 색을 뽑아요</span></div>
             <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
@@ -1109,7 +1075,6 @@
     else if (act === 'pl-queue') { const p = plById(arg); if (!p) return; const q = queue(); p.songs.forEach((x) => { if (BY_ID.has(x.id) && !q.includes(x.id)) q.push(x.id); }); write(KEY.queue, q); renderNextBar(); toast(`대기 ${q.length}곡이 됐어요`); }
   });
   document.addEventListener('submit', (ev) => {
-    if (ev.target.id === 'addSongForm') { ev.preventDefault(); addSong(ev.target); }
     if (ev.target.id === 'sugForm') {
       ev.preventDefault();
       const f = ev.target; const btn = f.querySelector('button[type=submit]'); btn.disabled = true;

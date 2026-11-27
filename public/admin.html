@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>온더레 곡 관리</title>
+<link rel="icon" href="/icons/on-the-record-192.png" sizes="192x192" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css?v=0.50.0">
+<style>
+body { background: #000; }
+.adm { min-height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 8px; }
+.top { background: var(--bg); border-radius: 12px; display: flex; align-items: center; gap: 10px 12px; padding: 12px 20px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 20px; font-weight: 800; white-space: nowrap; }
+.top .count { font-size: 13px; color: var(--muted); }
+.top .grow { flex: 1; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 8px; min-height: 0; }
+.pane { background: var(--bg); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.list-pane .search { margin: 0; }
+.tbl-wrap { overflow-y: auto; min-height: 0; flex: 1; }
+.tr { display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 0.9fr) 76px 44px; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 10px; font-size: 14px; width: 100%; border: 0; background: none; color: var(--text); text-align: left; }
+.tr.h { color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); border-radius: 0; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+button.tr:hover { background: #17171B; }
+.tr.on { background: var(--card2) !important; }
+.tr .cover { width: 40px; height: 40px; font-size: 14px; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.miss { font-size: 11px; font-weight: 800; color: #F0A458; }
+.edit-pane { overflow-y: auto; }
+.cand { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cand button { border: 3px solid transparent; border-radius: 12px; padding: 0; background: var(--card2); aspect-ratio: 1; overflow: hidden; }
+.cand button.sel { border-color: var(--accent); }
+.cand img { width: 100%; height: 100%; object-fit: cover; }
+.cand small { display: block; font-size: 11px; color: var(--muted); text-align: center; margin-top: 2px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.big-cover { width: 96px; height: 96px; border-radius: 12px; font-size: 36px; }
+.save-bar { display: flex; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; background: var(--bg); padding: 10px 0 20px; margin-bottom: -20px; }
+.danger { color: #FF7A7A !important; }
+.gate { max-width: 420px; margin: 15vh auto 0; }
+.mobile-back { display: none; }
+@media (min-width: 900px) { body { overflow: hidden; } .adm { height: 100vh; } }
+@media (max-width: 899px) {
+  .main { grid-template-columns: 1fr; }
+  .top { padding: 12px 16px; }
+  .top h1 { font-size: 18px; }
+  .pane { padding: 16px; }
+  .adm.editing .list-pane { display: none; }
+  .adm:not(.editing) .edit-pane { display: none; }
+  .mobile-back { display: inline-flex; }
+  .tr { grid-template-columns: 40px minmax(0, 1fr) 64px 36px; }
+  .tr .c-artist, .tr .c-genre { display: none; }
+  .save-bar { bottom: -16px; margin-bottom: -16px; padding-bottom: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="adm" id="adm">
+  <header class="top">
+    <h1>온더레 곡 관리</h1>
+    <span class="count" id="count"></span>
+    <span class="grow"></span>
+    <a class="btn small ghost" href="/#/me">온더레로 ›</a>
+    <button type="button" class="btn small primary" id="newBtn" hidden>+ 새 곡</button>
+  </header>
+  <div id="body" class="main"><p class="loading" style="grid-column:1/-1">불러오는 중…</p></div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/admin.js?v=0.50.0" defer></script>
+</body>
+</html>

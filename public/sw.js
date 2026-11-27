@@ -1,5 +1,5 @@
-const CACHE_NAME = 'otr-app-shell-v3';
-const APP_SHELL = ['/', '/app.css?v=0.49.0', '/app.js?v=0.49.0'];
+const CACHE_NAME = 'otr-app-shell-v4';
+const APP_SHELL = ['/', '/app.css?v=0.50.0', '/app.js?v=0.50.0'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -23,11 +23,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   // Keep Notion and Supabase-backed API/auth data fresh and out of the offline cache.
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
-  if (request.mode === 'navigate') {
+  if (request.mode === 'navigate' && url.pathname !== '/admin.html') {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (response && response.ok) {
+        if (response && response.ok && url.pathname === '/') {
           const cache = await caches.open(CACHE_NAME);
           cache.put('/', response.clone()).catch(() => {});
         }
