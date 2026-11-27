@@ -181,10 +181,10 @@
     const orig = d.id ? st.songs.find((s) => s.id === d.id) : null;
     const tj = String(d.tj_number || '').trim();
     const tjChanged = !orig || String(orig.tj_number || '').trim() !== tj;
-    const titleChanged = !orig || !same(orig.title, d.title) || !same(orig.artist, d.artist);
+    const titleChanged = !orig || norm(orig.title) !== norm(d.title) || norm(orig.artist) !== norm(d.artist);
     return st.songs.find((s) => s.id !== d.id && (
       (tjChanged && tj && String(s.tj_number || '').trim() === tj) ||
-      (titleChanged && same(s.title, d.title) && same(s.artist || '-', d.artist || '-'))
+      (titleChanged && same(s.title, d.title) && norm(s.artist) === norm(d.artist))
     )) || null;
   }
   function dupHTML(dup, d) {
@@ -323,7 +323,7 @@
     if (d.cand) { readForm(); const c = st.cands[Number(d.cand)]; st.draft.cover_url = c.url; st.draft.cover_source = c.src === '디저' ? 'deezer:admin' : 'itunes:admin'; renderEdit(); return; }
     if (d.genre) { readForm(); const gs = list(st.draft.genre); st.draft.genre = (gs.includes(d.genre) ? gs.filter((g) => g !== d.genre) : [...gs, d.genre]).join(', '); renderEdit(); return; }
     const a = d.act; if (!a) return;
-    if (a === 'login') st.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+    if (a === 'login') { try { sessionStorage.setItem('otr:after-login', '/admin.html'); } catch (_) {} st.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } }); }
     else if (a === 'more') { st.limit += 300; renderList(); }
     else if (a === 'find') findCandidates();
     else if (a === 'clear-photo') { readForm(); st.draft.cover_url = ''; st.draft.cover_source = ''; renderEdit(); }

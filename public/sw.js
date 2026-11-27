@@ -21,6 +21,19 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // 곡 목록은 늘 새로 받되, 인터넷이 끊기면 마지막으로 받은 목록을 보여 줘요
+  if (url.pathname === '/api/songs') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) { const cache = await caches.open(CACHE_NAME); cache.put('/api/songs', response.clone()).catch(() => {}); }
+        return response;
+      } catch (_) {
+        return (await caches.match('/api/songs')) || Response.error();
+      }
+    })());
+    return;
+  }
   // Keep Notion and Supabase-backed API/auth data fresh and out of the offline cache.
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
   if (request.mode === 'navigate' && url.pathname !== '/admin.html') {

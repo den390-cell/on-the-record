@@ -67,7 +67,12 @@
       });
     } catch (e) { warn('auth', e); }
     auth.ready = true;
-    if (/access_token=|error_description=/.test(location.hash)) window.history.replaceState(null, '', location.pathname + '#/me');
+    if (/access_token=|error_description=/.test(location.hash)) {
+      // 곡 관리 페이지에서 로그인했으면 곡 관리로 돌아가요
+      let back = ''; try { back = sessionStorage.getItem('otr:after-login') || ''; sessionStorage.removeItem('otr:after-login'); } catch (_) {}
+      if (back === '/admin.html' && auth.user) { location.replace('/admin.html'); return; }
+      window.history.replaceState(null, '', location.pathname + '#/me');
+    }
     render();
   }
   async function setUser(u) {
@@ -94,9 +99,23 @@
       const k = auth.sb.auth.storageKey;
       if (k) [k, k + '-code-verifier', k + '-user'].forEach((x) => localStorage.removeItem(x));
     } catch (_) {}
+    // 계정 기록은 계정에 그대로 있어요. 이 기기에 받아 둔 사본은 지워서, 다른 계정으로 로그인해도 섞이지 않게 해요.
+    try {
+      const uid = auth.user && auth.user.id;
+      const unsynced = getHistory().filter((e) => e.activityId == null);
+      const n = notes(), keepNotes = {}; unsynced.forEach((e) => { const k = noteKey(e); if (n[k]) keepNotes[k] = n[k]; });
+      [KEY.favorites, KEY.skills, KEY.missions].forEach((k) => localStorage.removeItem(k));
+      write(KEY.history, unsynced); write(KEY.notes, keepNotes);
+      if (uid) ['bookmarks', 'skills'].forEach((w) => localStorage.removeItem(mergeKey(uid, w)));
+    } catch (_) {}
     await setUser(null);
-    toast('로그아웃했어요. 이 기기의 기록은 그대로 있어요');
+    toast('로그아웃했어요. 기록은 계정에 그대로 있어요');
   }
+
+  const pendingKeys = new Set(); // 지금 계정에 올리는 중인 기록
+  const mergeKey = (uid, what) => `otr:merged:${what}:${uid}`;
+  const firstMerge = (uid, what) => { try { return !localStorage.getItem(mergeKey(uid, what)); } catch (_) { return false; } };
+  const doneMerge = (uid, what) => { try { localStorage.setItem(mergeKey(uid, what), '1'); } catch (_) {} };
 
   async function syncAll() {
     const sb = auth.sb, uid = auth.user && auth.user.id;
@@ -104,7 +123,7 @@
     // 1) 이 기기에서만 남긴 기록을 계정으로 올리기
     try {
       const list = getHistory();
-      const local = list.filter((e) => e.activityId == null && (e.type === 'picked' || e.type === 'sung'));
+      const local = list.filter((e) => e.activityId == null && !pendingKeys.has(e.eventKey) && (e.type === 'picked' || e.type === 'sung'));
       const n = notes();
       for (let i = 0; i < local.length; i += 100) {
         const part = local.slice(i, i + 100);
@@ -114,14 +133,15 @@
           const e = part[j], id = data && data[j] && data[j].id;
           if (id == null) continue;
           const old = noteKey(e);
+          e.activityId = id; e.eventKey = 'activity:' + id; // 올린 기록은 표시해 둬서 다시 올리지 않아요
           if (n[old]) {
             n['activity:' + id] = n[old]; delete n[old];
             const x = n['activity:' + id];
             await sb.from('song_performance_notes').upsert({ activity_id: id, user_id: uid, score: Number.isFinite(x.score) ? x.score : null, feedback: x.feedback || '', memo: x.memo || '', updated_at: new Date().toISOString() }, { onConflict: 'activity_id' });
           }
         }
+        write(KEY.history, list); write(KEY.notes, n);
       }
-      write(KEY.notes, n);
       try { localStorage.setItem('note:activity-migrated:' + uid, '1'); } catch (_) {}
     } catch (e) { warn('upload history', e); }
     // 2) 계정 기록 받아 오기
@@ -130,7 +150,11 @@
       if (error) throw error;
       const localDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
       const rows = (data || []).filter((r) => r.event_type === 'picked' || r.event_type === 'sung').map((r) => ({ id: String(r.song_id), type: r.event_type, at: r.occurred_at, date: localDay(r.occurred_at), activityId: r.id, eventKey: 'activity:' + r.id }));
-      write(KEY.history, rows.slice(0, 1000));
+      // 아직 계정에 못 올린 이 기기 기록은 지우지 않고 같이 둬요
+      const seen = new Set(rows.map((r) => r.eventKey));
+      const keep = getHistory().filter((e) => e.activityId == null && !seen.has(e.eventKey));
+      const merged = [...keep, ...rows].sort((a, b) => String(b.at || b.date || '').localeCompare(String(a.at || a.date || '')));
+      write(KEY.history, merged.slice(0, 1000));
       const { data: nd } = await sb.from('song_performance_notes').select('activity_id,score,feedback,memo').eq('user_id', uid).limit(3000);
       const n = notes();
       (nd || []).forEach((r) => { n['activity:' + r.activity_id] = { score: r.score == null ? null : Number(r.score), feedback: r.feedback || '', memo: r.memo || '' }; });
@@ -141,25 +165,34 @@
       const { data, error } = await sb.from('bookmarks').select('song_id').eq('user_id', uid);
       if (error) throw error;
       const remote = new Set((data || []).map((r) => String(r.song_id)));
-      const mine = favs();
-      const up = [...mine].filter((id) => !remote.has(id));
-      if (up.length) await sb.from('bookmarks').insert(up.map((song_id) => ({ user_id: uid, song_id })));
-      write(KEY.favorites, [...new Set([...remote, ...mine])]);
+      // 처음 로그인할 때만 이 기기 책갈피를 계정에 합쳐요. 그다음부터는 계정이 기준이라, 다른 기기에서 지운 책갈피가 되살아나지 않아요.
+      if (firstMerge(uid, 'bookmarks')) {
+        const up = [...favs()].filter((id) => !remote.has(id));
+        if (up.length) { const r = await sb.from('bookmarks').insert(up.map((song_id) => ({ user_id: uid, song_id }))); if (r.error) throw r.error; }
+        up.forEach((id) => remote.add(id));
+        doneMerge(uid, 'bookmarks');
+      }
+      write(KEY.favorites, [...remote]);
     } catch (e) { warn('bookmarks', e); }
     // 4) 내 숙련도 합치기 (계정 값이 우선)
     try {
       const { data, error } = await sb.from('user_song_skill').select('song_id,skill').eq('user_id', uid);
       if (error) throw error;
       const remote = {}; (data || []).forEach((r) => { remote[String(r.song_id)] = r.skill; });
-      const mine = mySkills();
-      const up = Object.keys(mine).filter((id) => !(id in remote) && SKILLS.includes(mine[id]) && mine[id] !== '모름');
-      if (up.length) await sb.from('user_song_skill').upsert(up.map((song_id) => ({ user_id: uid, song_id, skill: mine[song_id] })));
-      write(KEY.skills, { ...mine, ...remote });
+      if (firstMerge(uid, 'skills')) {
+        const mine = mySkills();
+        const up = Object.keys(mine).filter((id) => !(id in remote) && SKILLS.includes(mine[id]) && mine[id] !== '모름');
+        if (up.length) { const r = await sb.from('user_song_skill').upsert(up.map((song_id) => ({ user_id: uid, song_id, skill: mine[song_id] }))); if (r.error) throw r.error; }
+        up.forEach((id) => { remote[id] = mine[id]; });
+        doneMerge(uid, 'skills');
+      }
+      write(KEY.skills, remote);
     } catch (e) { warn('skills', e); }
     // 5) 미션 횟수, 이름, 건의 새 답변
     try {
-      const { count } = await sb.from('note_mission_completions').select('id', { count: 'exact', head: true }).eq('user_id', uid);
-      const m = missionState(); m.done = Math.max(count || 0, 0); write(KEY.missions, m);
+      const { count, error } = await sb.from('note_mission_completions').select('id', { count: 'exact', head: true }).eq('user_id', uid);
+      if (error) throw error;
+      const m = missionState(); m.done = Math.max(count || 0, m.done || 0); write(KEY.missions, m);
     } catch (e) { warn('missions', e); }
     try {
       const { data } = await sb.from('note_profiles').select('nickname').eq('user_id', uid).maybeSingle();
@@ -178,6 +211,7 @@
     async activity(entry) {
       const sb = auth.sb, uid = auth.user && auth.user.id;
       if (!sb || !uid) return;
+      pendingKeys.add(entry.eventKey);
       try {
         const { data, error } = await sb.from('song_activity').insert({ user_id: uid, song_id: entry.id, event_type: entry.type, occurred_at: entry.at }).select('id').single();
         if (error) throw error;
@@ -191,6 +225,7 @@
           await sb.from('song_performance_notes').upsert({ activity_id: data.id, user_id: uid, score: Number.isFinite(x.score) ? x.score : null, feedback: x.feedback || '', memo: x.memo || '', updated_at: new Date().toISOString() }, { onConflict: 'activity_id' });
         }
       } catch (e) { warn('save activity', e); }
+      pendingKeys.delete(entry.eventKey);
     },
     async fav(id, on) {
       const sb = auth.sb, uid = auth.user && auth.user.id;
@@ -878,7 +913,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
-    ['v0.51.1', '2026-11-27', ['로그아웃을 눌러도 로그아웃이 안 되던 문제를 고쳤어요.']],
+    ['v0.51.1', '2026-11-27', ['로그아웃을 눌러도 로그아웃이 안 되던 문제를 고쳤어요.', '다른 기기에서 지운 책갈피·숙련도가 다시 살아나던 문제를 고쳤어요.', '로그인할 때 이 기기 기록이 사라지거나 두 번 올라가던 문제를 고쳤어요.', '미션 성공 횟수가 로그인할 때 0으로 돌아가던 문제를 고쳤어요.', '인터넷이 끊겨도 노래책이 열려요.']],
     ['v0.51.0', '2026-11-27', ['메뉴 이름을 메인 · 앨범 · 기록 · 통계 · 설정으로 바꿨어요.', '사진으로 화면을 바꾸면 메인 맨 위에 그 사진이 크게 나오고, 모든 화면 위쪽과 바탕·카드 색도 사진에 맞게 바뀌어요.', '앱 아이콘과 설치 안내를 새 화면에 맞게 바꿨어요. 인터넷이 잠깐 끊겨도 앱이 열려요.', '곡 관리에서 이미 있는 곡(같은 TJ 번호, 같은 제목·가수)은 넣을 수 없게 막았어요.']],
     ['v0.50.1', '2026-11-27', ['곡 관리의 가수·커버한 사람 칸에 자동 완성이 생겼어요. 한국어 이름으로 쳐도 원래 표기가 나와요.']],
     ['v0.50.0', '2026-11-27', ['관리자 전용 ‘곡 관리’ 페이지가 생겼어요. 곡 추가·고치기·지우기와 앨범 사진 고르기를 한곳에서 해요.']],
@@ -1091,7 +1126,13 @@
     else if (act === 'pl-new' || act === 'pl-new-in-sheet') {
       const nm = window.prompt('새 플레이리스트 이름', ''); if (!nm || !nm.trim()) return;
       plCreate(nm.trim().slice(0, 50)).then(async (pid) => {
-        if (act === 'pl-new-in-sheet') { const sid = $('#sheet').dataset.song; $('#sheet').close(); await plAdd(pid, sid); toast('새 플레이리스트에 담았어요'); render(); }
+        if (act === 'pl-new-in-sheet') {
+          // 시트에서 이미 체크한 것도 같이 반영하고, 새 플레이리스트에도 담아요
+          const dlg = $('#sheet');
+          const box = document.createElement('label'); box.className = 'check'; box.innerHTML = `<input type="checkbox" name="pl" value="${esc(pid)}" checked>새 플레이리스트`;
+          dlg.querySelector('form').insertBefore(box, dlg.querySelector('[data-act=pl-new-in-sheet]'));
+          dlg.close('save');
+        }
         else location.hash = '#/playlist/' + pid;
       }).catch((e) => { warn('pl new', e); toast('만들지 못했어요'); });
     }
