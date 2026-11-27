@@ -212,7 +212,7 @@ body.has-next .view { padding-bottom: calc(var(--tabbar-h) + var(--next-h) + 32p
 .search::placeholder { color: var(--muted); }
 .book-bar { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .book-bar .count { color: var(--muted); font-size: 14px; }
-.book-bar .select { margin-left: auto; }
+.book-bar .select { margin-left: 0; }
 .book-head { display: none; }
 .book-list .row .genre { display: none; }
 @media (min-width: 900px) {

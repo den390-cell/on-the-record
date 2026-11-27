@@ -15,7 +15,8 @@
     pick: 'otr:pick-settings:v1',
     missions: 'otr:missions:v1',
     season: 'otr:season:v1',
-    name: 'otr:profile-name:v1'
+    name: 'otr:profile-name:v1',
+    skills: 'otr:my-skill:v1'
   };
   const read = (k, fallback) => {
     try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (_) { return fallback; }
@@ -74,7 +75,15 @@
     SONGS.forEach((s) => s.genre.forEach((g) => c.set(g, (c.get(g) || 0) + 1)));
     return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
   };
-  const SKILLS = ['가능', '도전가능', '연습중', '들어봄', '모름'];
+  const SKILLS = ['모름', '들어봄', '연습중', '도전가능', '가능'];
+  // 숙련도는 사람마다 달라요. 곡 데이터의 값은 쓰지 않고, 내가 정한 값만 써요 (안 정하면 '모름').
+  const mySkills = () => read(KEY.skills, {}) || {};
+  const mySkill = (id) => { const v = mySkills()[id]; return SKILLS.includes(v) ? v : '모름'; };
+  function setMySkill(id, v) {
+    const all = mySkills();
+    if (!SKILLS.includes(v) || v === '모름') delete all[id]; else all[id] = v;
+    write(KEY.skills, all);
+  }
 
   function coverHTML(s, size) {
     const color = COVER_COLORS[hash(s ? s.id : 'x') % COVER_COLORS.length];
@@ -204,7 +213,7 @@
   function missionFits(mission, s) {
     if (!mission || !s) return false;
     if (mission.type === 'genre') return s.genre.includes(mission.value);
-    if (mission.type === 'skill') return s.skill === mission.value;
+    if (mission.type === 'skill') return mySkill(s.id) === mission.value;
     if (mission.type === 'fav') return favs().has(s.id);
     if (mission.type === 'new') return getHistory().filter((e) => e.type === 'sung' && e.id === s.id).length <= 1;
     return false;
@@ -243,7 +252,7 @@
   function pickPool(set) {
     const f = favs();
     return SONGS.filter((s) => (!set.genres.length || s.genre.some((g) => set.genres.includes(g)))
-      && (!set.skills.length || set.skills.includes(s.skill))
+      && (!set.skills.length || set.skills.includes(mySkill(s.id)))
       && (!set.favOnly || f.has(s.id)));
   }
   function doPick() {
@@ -269,7 +278,7 @@
         <h2>${esc(s.title)}</h2>
         <span class="artist">${esc(s.artist)}</span>
         <span class="tj"><small>TJ</small>${esc(tjOf(s))}</span>
-        <span class="tags">${esc([s.genre.join(' · '), s.skill, keyText(s.id)].filter(Boolean).join('  ·  '))}</span>
+        <span class="tags">${esc([s.genre.join(' · '), mySkill(s.id), keyText(s.id)].filter(Boolean).join('  ·  '))}</span>
         <div class="pick-actions">
           <button type="button" class="btn primary wide" data-act="pick">다시 뽑기</button>
           <button type="button" class="btn" data-queue="${esc(s.id)}">다음에 부를 곡</button>
@@ -291,7 +300,7 @@
           <section class="card filter-row" aria-label="뽑기 조건">
             <span class="label">장르</span>
             <div class="chips">${chip(!set.genres.length, 'data-pg=""', '전체')}${allGenres().map((g) => chip(set.genres.includes(g), `data-pg="${esc(g)}"`, g)).join('')}</div>
-            <span class="label">숙련도</span>
+            <span class="label">내 숙련도</span>
             <div class="chips">${chip(!set.skills.length, 'data-ps=""', '전체')}${SKILLS.map((k) => chip(set.skills.includes(k), `data-ps="${esc(k)}"`, k)).join('')}</div>
             <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '★ 책갈피 곡만')}</div>
           </section>
@@ -305,10 +314,10 @@
   }
 
   // ---------- 화면: 노래책 ----------
-  const book = { q: '', genre: '', sort: 'title', limit: 60 };
+  const book = { q: '', genre: '', skill: '', sort: 'title', limit: 60 };
   function bookList() {
     const q = norm(book.q);
-    let list = SONGS.filter((s) => (!book.genre || (book.genre === '★' ? favs().has(s.id) : s.genre.includes(book.genre))) && (!q || s._q.includes(q)));
+    let list = SONGS.filter((s) => (!book.genre || (book.genre === '★' ? favs().has(s.id) : s.genre.includes(book.genre))) && (!book.skill || mySkill(s.id) === book.skill) && (!q || s._q.includes(q)));
     const cmp = { title: (a, b) => a.title.localeCompare(b.title, 'ko'), artist: (a, b) => a.artist.localeCompare(b.artist, 'ko') || a.title.localeCompare(b.title, 'ko'), tj: (a, b) => (Number(a.tj) || 0) - (Number(b.tj) || 0), recent: (a, b) => String(b.created).localeCompare(String(a.created)) }[book.sort];
     return list.slice().sort(cmp);
   }
@@ -332,6 +341,10 @@
       <div class="chips scroll">${chip('', '전체')}${chip('★', '★ 책갈피')}${allGenres().map((g) => chip(g, g)).join('')}</div>
       <div class="book-bar">
         <span class="count" id="bookCount">${list.length.toLocaleString()}곡</span>
+        <label class="sr-only" for="bookSkill">내 숙련도</label>
+        <select id="bookSkill" class="select" style="margin-left:auto">
+          ${[['', '숙련도 전체 ▾'], ...SKILLS.map((k) => [k, k + ' ▾'])].map(([v, l]) => `<option value="${esc(v)}"${book.skill === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}
+        </select>
         <label class="sr-only" for="bookSort">정렬</label>
         <select id="bookSort" class="select">
           ${[['title', '제목순 ▾'], ['artist', '가수순 ▾'], ['tj', '번호순 ▾'], ['recent', '최근 추가순 ▾']].map(([v, l]) => `<option value="${v}"${book.sort === v ? ' selected' : ''}>${l}</option>`).join('')}
@@ -383,6 +396,10 @@
               <button type="button" class="btn step" data-act="key-up" aria-label="키 올리기">+</button>
             </div>
           </section>
+          <section class="card">
+            <p class="section-title" style="display:flex;justify-content:space-between">내 숙련도<span class="muted" style="font-weight:500;font-size:13px">나만 보이는 값이에요</span></p>
+            <div class="chips">${SKILLS.map((v) => `<button type="button" class="chip" aria-pressed="${mySkill(id) === v}" data-skill="${esc(v)}">${v}</button>`).join('')}</div>
+          </section>
           <div class="song-actions">
             <button type="button" class="btn primary wide" data-sung="${esc(id)}">불렀어요</button>
             <button type="button" class="btn" data-queue="${esc(id)}">다음에 부를 곡</button>
@@ -391,7 +408,6 @@
           <section class="card">
             <dl class="info-list" style="margin:0">
               <div><dt>장르</dt><dd>${esc(s.genre.join(' · ') || '—')}</dd></div>
-              <div><dt>숙련도</dt><dd>${esc(s.skill || '—')}</dd></div>
               ${s.cover.length ? `<div><dt>커버</dt><dd>${esc(s.cover.join(', '))}</dd></div>` : ''}
               ${s.mr ? `<div><dt>MR 번호</dt><dd>${esc(s.mr)}</dd></div>` : ''}
               ${s.note ? `<div><dt>메모</dt><dd>${esc(s.note)}</dd></div>` : ''}
@@ -598,6 +614,7 @@
       if (d.pf) set.favOnly = !set.favOnly;
       write(KEY.pick, set); render(); return;
     }
+    if (d.skill !== undefined) { setMySkill(route().arg, d.skill); render(); toast(`내 숙련도: ${d.skill}`); return; }
     if (d.bg !== undefined) { book.genre = book.genre === d.bg ? '' : d.bg; book.limit = 60; render(); return; }
     const act = d.act;
     if (!act) return;
@@ -617,6 +634,7 @@
   });
   document.addEventListener('change', (ev) => {
     if (ev.target.id === 'bookSort') { book.sort = ev.target.value; refreshBookRows(); }
+    if (ev.target.id === 'bookSkill') { book.skill = ev.target.value; book.limit = 60; refreshBookRows(); }
     if (ev.target.id === 'recSort') { rec.sort = ev.target.value; render(); }
   });
   document.addEventListener('keydown', (ev) => {
