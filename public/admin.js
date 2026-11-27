@@ -13,7 +13,7 @@
   let toastTimer = 0;
   const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2400); };
 
-  const st = { sb: null, songs: [], q: '', filter: 'all', sel: null, draft: null, cands: [], candLoading: false, limit: 200 };
+  const st = { mode: 'songs', notice: null, sb: null, songs: [], q: '', filter: 'all', sel: null, draft: null, cands: [], candLoading: false, limit: 200 };
 
   // ---------- 시작 · 로그인 ----------
   const loadScript = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
@@ -28,7 +28,7 @@
       const { data: isAdmin } = await st.sb.rpc('note_is_admin');
       if (isAdmin !== true) return gate('관리자만 들어올 수 있어요', '이 계정은 곡을 관리할 수 없어요.', false);
       await loadSongs();
-      $('#newBtn').hidden = false;
+      $('#newBtn').hidden = false; $('#atabs').hidden = false;
       render();
     } catch (e) {
       console.warn('[admin start]', e);
@@ -218,12 +218,12 @@
         const { data, error } = await st.sb.from('songs').update(row).eq('id', d.id).select('*').single();
         if (error) throw error;
         const i = st.songs.findIndex((s) => s.id === d.id); st.songs[i] = data; st.draft = { ...data };
-        toast('저장했어요');
+        toast('저장했어요 · 앱에는 30초 안에 반영돼요');
       } else {
         const { data, error } = await st.sb.from('songs').insert(row).select('*').single();
         if (error) throw error;
         st.songs.unshift(data); st.sel = data.id; st.draft = { ...data };
-        toast('노래책에 넣었어요');
+        toast('노래책에 넣었어요 · 앱에는 30초 안에 반영돼요');
       }
       renderEdit(); renderList();
     } catch (e) { console.warn('[admin save]', e); toast('저장하지 못했어요: ' + (e.message || '알 수 없는 문제')); btn.disabled = false; }
@@ -297,8 +297,73 @@
   document.addEventListener('pointerdown', (ev) => { if (acState.input && !ev.target.closest('.ac')) acClose(); });
   document.addEventListener('focusin', (ev) => { if (acState.input && ev.target !== acState.input && !ev.target.closest('.ac-list')) acClose(); });
 
+  // ---------- 첫 화면 공지 ----------
+  // 앱을 처음 열면 뜨는 팝업이에요. 켜고 끄기, 공지/광고, 제목·내용·사진·링크를 여기서 정해요.
+  const safeUrl = (u) => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+  const NOTICE_BLANK = { id: 1, enabled: false, kind: 'notice', title: '', body: '', image_url: '', link_url: '', button_label: '' };
+  function noticeHTML(n) {
+    const img = safeUrl(n.image_url), link = safeUrl(n.link_url), ad = n.kind === 'ad';
+    return `<div class="notice">
+      <button type="button" class="notice-x" tabindex="-1" aria-hidden="true">×</button>
+      ${img ? `<img class="notice-img" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : ''}
+      <div class="notice-body"><span class="notice-tag${ad ? ' ad' : ''}">${ad ? '광고' : '공지'}</span><h2>${esc(n.title || '제목을 적어 주세요')}</h2>${n.body ? `<p>${esc(n.body)}</p>` : ''}</div>
+      ${link ? `<div class="notice-actions"><span class="btn primary wide">${esc(n.button_label || '자세히 보기')} ↗</span></div>` : ''}
+      <div class="notice-foot"><button type="button" tabindex="-1">오늘 하루 보지 않기</button><button type="button" tabindex="-1">닫기</button></div>
+    </div>`;
+  }
+  async function loadNotice() {
+    const { data, error } = await st.sb.from('app_notice').select('*').eq('id', 1).maybeSingle();
+    if (error) throw error;
+    st.notice = { ...NOTICE_BLANK, ...(data || {}) };
+  }
+  function renderNotice() {
+    $('#body').className = 'main';
+    if (!st.notice) {
+      $('#body').innerHTML = '<p class="loading" style="grid-column:1/-1">불러오는 중…</p>';
+      loadNotice().then(renderNotice).catch((e) => { console.warn('[notice]', e); $('#body').innerHTML = '<p class="loading" style="grid-column:1/-1">공지 설정을 불러오지 못했어요.</p>'; });
+      return;
+    }
+    const n = st.notice;
+    $('#body').innerHTML = `
+      <section class="pane edit-pane" style="display:flex">
+        <form id="noticeForm" class="stack" autocomplete="off">
+          <strong style="font-size:18px">첫 화면 공지</strong>
+          <p class="muted" style="margin:0;font-size:13px">온더레를 처음 열면 뜨는 창이에요. 보는 사람이 "오늘 하루 보지 않기"를 눌러도, 내용을 바꿔 저장하면 다시 보여요.</p>
+          <label class="sw-row">공지 보여 주기<input type="checkbox" name="enabled" ${n.enabled ? 'checked' : ''}></label>
+          <div><span class="field" style="margin-bottom:6px">종류</span><div class="chips"><button type="button" class="chip" data-kind="notice" aria-pressed="${n.kind !== 'ad'}">공지</button><button type="button" class="chip" data-kind="ad" aria-pressed="${n.kind === 'ad'}">광고</button></div></div>
+          <label class="field">제목<input name="title" value="${esc(n.title)}" maxlength="60" placeholder="예: 신곡 10곡이 들어왔어요"></label>
+          <label class="field">내용<textarea name="body" maxlength="400" placeholder="줄을 바꿔 써도 그대로 보여요">${esc(n.body)}</textarea></label>
+          <label class="field">사진 주소 (없어도 돼요)<input name="image_url" value="${esc(n.image_url)}" placeholder="https://…" inputmode="url"></label>
+          <div class="two"><label class="field">버튼 링크 (없어도 돼요)<input name="link_url" value="${esc(n.link_url)}" placeholder="https://…" inputmode="url"></label><label class="field">버튼 글씨<input name="button_label" value="${esc(n.button_label)}" maxlength="20" placeholder="자세히 보기"></label></div>
+          <div class="save-bar"><button type="submit" class="btn primary">저장</button></div>
+        </form>
+      </section>
+      <section class="pane notice-pane"><span class="section-title" style="margin:0">미리보기</span><div class="preview-box" id="noticePreview">${noticeHTML(n)}</div></section>`;
+  }
+  function readNotice() {
+    const f = $('#noticeForm'); if (!f) return;
+    const n = st.notice;
+    n.enabled = f.enabled.checked;
+    ['title', 'body', 'image_url', 'link_url', 'button_label'].forEach((k) => { n[k] = f[k].value.trim(); });
+  }
+  async function saveNotice() {
+    readNotice(); const n = st.notice;
+    if (n.enabled && !n.title) { toast('제목을 적어 주세요'); return; }
+    for (const k of ['image_url', 'link_url']) if (n[k] && !safeUrl(n[k])) { toast('주소는 https:// 로 시작해야 해요'); return; }
+    const btn = $('#noticeForm button[type=submit]'); btn.disabled = true;
+    const row = { id: 1, enabled: n.enabled, kind: n.kind === 'ad' ? 'ad' : 'notice', title: n.title, body: n.body, image_url: n.image_url, link_url: n.link_url, button_label: n.button_label, updated_at: new Date().toISOString() };
+    const { data, error } = await st.sb.from('app_notice').upsert(row, { onConflict: 'id' }).select('*').single();
+    btn.disabled = false;
+    if (error) { toast('저장하지 못했어요: ' + error.message); return; }
+    st.notice = { ...NOTICE_BLANK, ...data };
+    toast(n.enabled ? '저장했어요 · 다음에 앱을 열면 보여요' : '저장했어요 · 지금은 꺼 둔 상태예요');
+  }
+
   // ---------- 화면 ----------
   function render() {
+    document.querySelectorAll('#atabs [data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode)));
+    $('#newBtn').hidden = st.mode !== 'songs';
+    if (st.mode === 'notice') { renderNotice(); return; }
     $('#body').className = 'main';
     $('#body').innerHTML = `
       <section class="pane list-pane" aria-label="곡 목록">
@@ -318,6 +383,8 @@
     const d = t.dataset;
     if (t.id === 'newBtn') { openSong(null); setTimeout(() => $('#editForm [name=tj_number]').focus(), 30); return; }
     if (d.acPick) { acPick(Number(d.acPick)); return; }
+    if (d.mode) { if (st.mode === 'notice') readNotice(); st.mode = d.mode; render(); return; }
+    if (d.kind) { readNotice(); st.notice.kind = d.kind; renderNotice(); return; }
     if (d.id) { openSong(d.id); return; }
     if (d.filter) { st.filter = st.filter === d.filter ? 'all' : d.filter; st.limit = 200; renderList(); return; }
     if (d.cand) { readForm(); const c = st.cands[Number(d.cand)]; st.draft.cover_url = c.url; st.draft.cover_source = c.src === '디저' ? 'deezer:admin' : 'itunes:admin'; renderEdit(); return; }
@@ -332,11 +399,15 @@
     else if (a === 'delete') remove();
     else if (a === 'close') { $('#adm').classList.remove('editing'); }
   });
-  document.addEventListener('submit', (ev) => { if (ev.target.id === 'editForm') { ev.preventDefault(); save(); } });
+  document.addEventListener('submit', (ev) => {
+    if (ev.target.id === 'editForm') { ev.preventDefault(); save(); }
+    if (ev.target.id === 'noticeForm') { ev.preventDefault(); saveNotice(); }
+  });
   let qt = 0;
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'q') { st.q = ev.target.value; st.limit = 200; clearTimeout(qt); qt = setTimeout(renderList, 120); }
     if (ev.target.dataset && ev.target.dataset.ac) acShow(ev.target);
+    if (ev.target.closest && ev.target.closest('#noticeForm')) { readNotice(); const pv = $('#noticePreview'); if (pv) pv.innerHTML = noticeHTML(st.notice); }
     if (['tj_number', 'title', 'artist'].includes(ev.target.name)) checkDup();
     if (ev.target.name === 'cover_url' && st.draft) { st.draft.cover_url = ev.target.value.trim(); st.draft.cover_source = 'manual'; }
   });

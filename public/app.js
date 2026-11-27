@@ -112,6 +112,49 @@
     toast('로그아웃했어요. 기록은 계정에 그대로 있어요');
   }
 
+
+  // ---------- 첫 화면 공지 (관리자가 곡 관리 → 첫 화면 공지에서 정해요) ----------
+  const safeUrl = (u) => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+  function noticeHTML(n) {
+    const img = safeUrl(n.image_url), link = safeUrl(n.link_url), ad = n.kind === 'ad';
+    return `<div class="notice" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+      <button type="button" class="notice-x" data-notice="close" aria-label="닫기">×</button>
+      ${img ? `<img class="notice-img" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      <div class="notice-body">
+        <span class="notice-tag${ad ? ' ad' : ''}">${ad ? '광고' : '공지'}</span>
+        <h2 id="noticeTitle">${esc(n.title || '')}</h2>
+        ${n.body ? `<p>${esc(n.body)}</p>` : ''}
+      </div>
+      ${link ? `<div class="notice-actions"><a class="btn primary wide" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-notice="link">${esc(n.button_label || '자세히 보기')} ↗</a></div>` : ''}
+      <div class="notice-foot"><button type="button" data-notice="today">오늘 하루 보지 않기</button><button type="button" data-notice="close">닫기</button></div>
+    </div>`;
+  }
+  const noticeHideKey = 'otr:notice-hidden:v1';
+  async function loadNotice() {
+    if (!auth.sb) return;
+    try {
+      if (sessionStorage.getItem('otr:notice-closed') === '1') return;
+      const { data, error } = await auth.sb.from('app_notice').select('*').eq('id', 1).maybeSingle();
+      if (error || !data || !data.enabled || !data.title) return;
+      const hid = read(noticeHideKey, null);
+      if (hid && hid.date === today() && hid.ver === data.updated_at) return;
+      const wrap = document.createElement('div'); wrap.className = 'notice-wrap'; wrap.innerHTML = noticeHTML(data);
+      const close = (todayToo) => {
+        try { sessionStorage.setItem('otr:notice-closed', '1'); } catch (_) {}
+        if (todayToo) write(noticeHideKey, { date: today(), ver: data.updated_at });
+        wrap.remove(); document.removeEventListener('keydown', esc1);
+      };
+      const esc1 = (e) => { if (e.key === 'Escape') close(false); };
+      wrap.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-notice]');
+        if (e.target === wrap || (a && a.dataset.notice === 'close')) close(false);
+        else if (a && a.dataset.notice === 'today') close(true);
+      });
+      document.addEventListener('keydown', esc1);
+      document.body.appendChild(wrap);
+    } catch (e) { warn('notice', e); }
+  }
+
   const pendingKeys = new Set(); // 지금 계정에 올리는 중인 기록
   const mergeKey = (uid, what) => `otr:merged:${what}:${uid}`;
   const firstMerge = (uid, what) => { try { return !localStorage.getItem(mergeKey(uid, what)); } catch (_) { return false; } };
@@ -913,6 +956,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.52.0', '2026-11-27', ['처음 열면 뜨는 공지 창이 돌아왔어요. 관리자가 곡 관리에서 내용과 표시 여부를 정해요.', '곡을 추가하면 30초 안에 앱에 반영돼요.']],
     ['v0.51.1', '2026-11-27', ['로그아웃을 눌러도 로그아웃이 안 되던 문제를 고쳤어요.', '다른 기기에서 지운 책갈피·숙련도가 다시 살아나던 문제를 고쳤어요.', '로그인할 때 이 기기 기록이 사라지거나 두 번 올라가던 문제를 고쳤어요.', '미션 성공 횟수가 로그인할 때 0으로 돌아가던 문제를 고쳤어요.', '인터넷이 끊겨도 노래책이 열려요.']],
     ['v0.51.0', '2026-11-27', ['메뉴 이름을 메인 · 앨범 · 기록 · 통계 · 설정으로 바꿨어요.', '사진으로 화면을 바꾸면 메인 맨 위에 그 사진이 크게 나오고, 모든 화면 위쪽과 바탕·카드 색도 사진에 맞게 바뀌어요.', '앱 아이콘과 설치 안내를 새 화면에 맞게 바꿨어요. 인터넷이 잠깐 끊겨도 앱이 열려요.', '곡 관리에서 이미 있는 곡(같은 TJ 번호, 같은 제목·가수)은 넣을 수 없게 막았어요.']],
     ['v0.50.1', '2026-11-27', ['곡 관리의 가수·커버한 사람 칸에 자동 완성이 생겼어요. 한국어 이름으로 쳐도 원래 표기가 나와요.']],
@@ -1186,6 +1230,7 @@
     if (!location.hash) window.history.replaceState(null, '', '#/pick');
     window.addEventListener('hashchange', onRoute);
     onRoute();
+    authP.then(loadNotice);
   }
   async function loadGlobalRank() {
     if (!auth.sb) return;

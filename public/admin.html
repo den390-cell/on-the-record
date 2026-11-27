@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=0.51.1">
+<link rel="stylesheet" href="/app.css?v=0.52.0">
 <style>
 body { background: #000; }
 .adm { min-height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 8px; }
@@ -44,6 +44,12 @@ button.tr:hover { background: #17171B; }
 .dup { display: flex; align-items: center; gap: 12px; justify-content: space-between; background: #3A1F1F; color: #FFD2D2; border-radius: 12px; padding: 12px 14px; font-size: 14px; }
 .dup strong { color: #FF9C9C; }
 .dup:empty, #dupBox:empty { display: none; }
+.notice-pane .notice-wrap { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; z-index: auto; }
+.preview-box { background: #08080A; border-radius: 12px; padding: 24px 16px; display: flex; justify-content: center; }
+.sw-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card2); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+.sw-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+.field textarea { height: 104px; padding: 12px; resize: vertical; }
+[hidden] { display: none !important; }
 .ac { position: relative; }
 .ac-list[hidden] { display: none; }
 .ac-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.5); display: flex; flex-direction: column; }
@@ -70,6 +76,7 @@ button.tr:hover { background: #17171B; }
 <div class="adm" id="adm">
   <header class="top">
     <h1>온더레 곡 관리</h1>
+    <nav class="chips atabs" id="atabs" hidden><button type="button" class="chip" data-mode="songs" aria-pressed="true">곡</button><button type="button" class="chip" data-mode="notice" aria-pressed="false">첫 화면 공지</button></nav>
     <span class="count" id="count"></span>
     <span class="grow"></span>
     <a class="btn small ghost" href="/#/me">온더레로 ›</a>
@@ -78,6 +85,6 @@ button.tr:hover { background: #17171B; }
   <div id="body" class="main"><p class="loading" style="grid-column:1/-1">불러오는 중…</p></div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=0.51.1" defer></script>
+<script src="/admin.js?v=0.52.0" defer></script>
 </body>
 </html>

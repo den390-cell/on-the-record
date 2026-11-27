@@ -48,7 +48,8 @@ export default async function handler(req, res) {
       if (page.length < PAGE_SIZE) break;
     }
     const songs = rows.map(normalize).filter(x => x.title);
-    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+    // 곡을 추가·수정하면 몇 초 안에 모두에게 보이도록 짧게만 저장해요
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=5, stale-while-revalidate=25');
     res.status(200).json({ count: songs.length, updatedAt: Date.now(), songs });
   } catch (e) {
     res.status(500).json({ error: e.message });
