@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=0.50.0">
+<link rel="stylesheet" href="/app.css?v=0.50.1">
 <style>
 body { background: #000; }
 .adm { min-height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 8px; }
@@ -41,6 +41,12 @@ button.tr:hover { background: #17171B; }
 .danger { color: #FF7A7A !important; }
 .gate { max-width: 420px; margin: 15vh auto 0; }
 .mobile-back { display: none; }
+.ac { position: relative; }
+.ac-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+.ac-item { display: flex; align-items: center; gap: 10px; justify-content: space-between; border: 0; background: none; color: var(--text); text-align: left; font-size: 15px; padding: 10px; border-radius: 8px; min-width: 0; }
+.ac-item:hover, .ac-item.on { background: var(--card2); }
+.ac-item small { color: var(--muted); font-size: 12px; flex: none; }
+.ac-hint { margin: 4px 10px 4px; font-size: 12px; color: var(--muted); }
 @media (min-width: 900px) { body { overflow: hidden; } .adm { height: 100vh; } }
 @media (max-width: 899px) {
   .main { grid-template-columns: 1fr; }
@@ -68,6 +74,6 @@ button.tr:hover { background: #17171B; }
   <div id="body" class="main"><p class="loading" style="grid-column:1/-1">불러오는 중…</p></div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=0.50.0" defer></script>
+<script src="/admin.js?v=0.50.1" defer></script>
 </body>
 </html>

@@ -54,6 +54,7 @@
   const hasPhoto = (s) => !!(s.cover_url && s.cover_url.trim());
   const genresAll = () => { const c = new Map(); st.songs.forEach((s) => list(s.genre).forEach((g) => c.set(g, (c.get(g) || 0) + 1))); return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g); };
   function filtered() {
+    nameIdx = null; // 곡이 바뀌면 이름 목록도 다시 만들어요
     const q = norm(st.q);
     let r = st.songs;
     if (st.filter === 'nophoto') r = r.filter((s) => !hasPhoto(s));
@@ -124,9 +125,9 @@
         <label class="field">사진 주소 (직접 붙여 넣기)<input name="cover_url" value="${esc(d.cover_url)}" placeholder="https://…" inputmode="url"></label>
         <div class="two"><label class="field">TJ 번호<input name="tj_number" value="${esc(d.tj_number)}" inputmode="numeric" required></label><label class="field">MR 번호<input name="mr" value="${esc(d.mr)}"></label></div>
         <label class="field">제목<input name="title" value="${esc(d.title)}" required placeholder="원래 제목 (한국어 뜻)"></label>
-        <label class="field">가수<input name="artist" value="${esc(d.artist)}" placeholder="가수 (한국어 이름)"></label>
+        <div class="ac"><label class="field">가수 (쉼표로 여러 명)<input name="artist" value="${esc(d.artist)}" placeholder="한국어로 쳐도 찾아 줘요" data-ac="1" aria-autocomplete="list"></label><div class="ac-list" hidden></div></div>
         <div><span class="field" style="margin-bottom:6px">장르 (여러 개 가능)</span><div class="chips">${allG.map((g) => `<button type="button" class="chip" data-genre="${esc(g)}" aria-pressed="${gs.includes(g)}">${esc(g)}</button>`).join('')}<button type="button" class="chip" data-act="genre-new">+ 새 장르</button></div></div>
-        <label class="field">커버한 사람 (쉼표로 여러 명)<input name="cover" value="${esc(d.cover)}" placeholder="예: 아오쿠모 린, 하나코 나나"></label>
+        <div class="ac"><label class="field">커버한 사람 (쉼표로 여러 명)<input name="cover" value="${esc(d.cover)}" placeholder="예: 아오쿠모 린, 하나코 나나" data-ac="1" aria-autocomplete="list"></label><div class="ac-list" hidden></div></div>
         <label class="field">나무위키 주소<input name="namu_url" value="${esc(d.namu_url)}" placeholder="https://namu.wiki/w/…" inputmode="url"></label>
         <label class="field">메모<input name="note" value="${esc(d.note)}"></label>
         <div class="save-bar">${isNew ? '' : '<button type="button" class="btn ghost" data-act="revert">되돌리기</button>'}<button type="submit" class="btn primary">${isNew ? '노래책에 넣기' : '저장'}</button></div>
@@ -207,6 +208,65 @@
     toast('지웠어요'); renderEdit(); renderList();
   }
 
+  // ---------- 가수 · 커버한 사람 자동 완성 ----------
+  // 이미 노래책에 있는 이름을 보여 줘서 같은 사람이 두 가지로 적히지 않게 해요.
+  // "미세스 그린 애플"처럼 괄호 안 한국어 이름으로 쳐도 "Mrs. Green Apple (미세스 그린 애플)"이 나와요.
+  let nameIdx = null;
+  function names() {
+    if (nameIdx) return nameIdx;
+    const c = new Map();
+    st.songs.forEach((s) => [...list(s.artist), ...list(s.cover)].forEach((n) => c.set(n, (c.get(n) || 0) + 1)));
+    nameIdx = [...c.entries()].map(([n, count]) => ({ n, count, k: norm(n) }));
+    return nameIdx;
+  }
+  const acState = { input: null, items: [], on: -1 };
+  function tokenAt(input) {
+    const v = input.value, pos = input.selectionStart == null ? v.length : input.selectionStart;
+    const start = v.lastIndexOf(',', pos - 1) + 1;
+    let end = v.indexOf(',', pos); if (end < 0) end = v.length;
+    return { start, end, text: v.slice(start, end).trim() };
+  }
+  function acClose() {
+    if (acState.input) { const box = acState.input.closest('.ac').querySelector('.ac-list'); box.hidden = true; box.innerHTML = ''; acState.input.removeAttribute('aria-expanded'); }
+    acState.input = null; acState.items = []; acState.on = -1;
+  }
+  function acShow(input) {
+    const tok = tokenAt(input), q = norm(tok.text);
+    const box = input.closest('.ac').querySelector('.ac-list');
+    if (!q) { acClose(); return; }
+    const others = new Set(list(input.value).map(norm));
+    const items = names().filter((x) => x.k.includes(q) && !(x.k === q && others.has(x.k)) )
+      .sort((a, b) => (b.k.startsWith(q) - a.k.startsWith(q)) || (b.count - a.count) || a.n.localeCompare(b.n)).slice(0, 6);
+    const exact = items.some((x) => x.n === tok.text);
+    if (!items.length || (exact && items.length === 1)) { box.hidden = true; box.innerHTML = ''; acState.input = input; acState.items = []; return; }
+    acState.input = input; acState.items = items; acState.on = -1;
+    box.innerHTML = items.map((x, i) => `<button type="button" class="ac-item" data-ac-pick="${i}"><span class="ell">${esc(x.n)}</span><small>${x.count}곡</small></button>`).join('') + '<p class="ac-hint">새 이름이면 그대로 쓰면 돼요</p>';
+    box.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  function acPick(i) {
+    const input = acState.input, x = acState.items[i]; if (!input || !x) return;
+    const tok = tokenAt(input), v = input.value;
+    const before = v.slice(0, tok.start).replace(/\s*$/, ''), after = v.slice(tok.end);
+    const lead = before ? before + ' ' : '';
+    input.value = lead + x.n + after;
+    const caret = (lead + x.n).length; input.setSelectionRange(caret, caret);
+    acClose(); input.focus();
+  }
+  function acMove(dir) {
+    if (!acState.items.length) return;
+    acState.on = (acState.on + dir + acState.items.length) % acState.items.length;
+    acState.input.closest('.ac').querySelectorAll('.ac-item').forEach((b, i) => b.classList.toggle('on', i === acState.on));
+  }
+  document.addEventListener('keydown', (ev) => {
+    if (!ev.target.dataset || !ev.target.dataset.ac || !acState.items.length || ev.isComposing) return;
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); acMove(1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); acMove(-1); }
+    else if (ev.key === 'Enter' && acState.on >= 0) { ev.preventDefault(); acPick(acState.on); }
+    else if (ev.key === 'Escape') acClose();
+  });
+  document.addEventListener('pointerdown', (ev) => { if (acState.input && !ev.target.closest('.ac')) acClose(); });
+  document.addEventListener('focusin', (ev) => { if (acState.input && ev.target !== acState.input && !ev.target.closest('.ac-list')) acClose(); });
+
   // ---------- 화면 ----------
   function render() {
     $('#body').className = 'main';
@@ -227,6 +287,7 @@
     const t = ev.target.closest('button, a'); if (!t) return;
     const d = t.dataset;
     if (t.id === 'newBtn') { openSong(null); setTimeout(() => $('#editForm [name=tj_number]').focus(), 30); return; }
+    if (d.acPick) { acPick(Number(d.acPick)); return; }
     if (d.id) { openSong(d.id); return; }
     if (d.filter) { st.filter = st.filter === d.filter ? 'all' : d.filter; st.limit = 200; renderList(); return; }
     if (d.cand) { readForm(); const c = st.cands[Number(d.cand)]; st.draft.cover_url = c.url; st.draft.cover_source = c.src === '디저' ? 'deezer:admin' : 'itunes:admin'; renderEdit(); return; }
@@ -245,6 +306,7 @@
   let qt = 0;
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'q') { st.q = ev.target.value; st.limit = 200; clearTimeout(qt); qt = setTimeout(renderList, 120); }
+    if (ev.target.dataset && ev.target.dataset.ac) acShow(ev.target);
     if (ev.target.name === 'cover_url' && st.draft) { st.draft.cover_url = ev.target.value.trim(); st.draft.cover_source = 'manual'; }
   });
   start();
