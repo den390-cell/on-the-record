@@ -83,8 +83,18 @@
     auth.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
   }
   async function signOut() {
-    if (!auth.sb) return;
-    await auth.sb.auth.signOut();
+    if (!auth.sb) { toast('로그인을 준비하는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }
+    toast('로그아웃하는 중…');
+    // 서버가 늦거나 "이미 끝난 로그인"이라고 거절해도 이 기기에서는 꼭 로그아웃돼야 해요.
+    try {
+      const res = await Promise.race([auth.sb.auth.signOut({ scope: 'local' }), new Promise((ok) => setTimeout(() => ok({ error: new Error('timeout') }), 3000))]);
+      if (res && res.error) warn('logout', res.error);
+    } catch (e) { warn('logout', e); }
+    try {
+      const k = auth.sb.auth.storageKey;
+      if (k) [k, k + '-code-verifier', k + '-user'].forEach((x) => localStorage.removeItem(x));
+    } catch (_) {}
+    await setUser(null);
     toast('로그아웃했어요. 이 기기의 기록은 그대로 있어요');
   }
 
@@ -868,6 +878,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.51.1', '2026-11-27', ['로그아웃을 눌러도 로그아웃이 안 되던 문제를 고쳤어요.']],
     ['v0.51.0', '2026-11-27', ['메뉴 이름을 메인 · 앨범 · 기록 · 통계 · 설정으로 바꿨어요.', '사진으로 화면을 바꾸면 메인 맨 위에 그 사진이 크게 나오고, 모든 화면 위쪽과 바탕·카드 색도 사진에 맞게 바뀌어요.', '앱 아이콘과 설치 안내를 새 화면에 맞게 바꿨어요. 인터넷이 잠깐 끊겨도 앱이 열려요.', '곡 관리에서 이미 있는 곡(같은 TJ 번호, 같은 제목·가수)은 넣을 수 없게 막았어요.']],
     ['v0.50.1', '2026-11-27', ['곡 관리의 가수·커버한 사람 칸에 자동 완성이 생겼어요. 한국어 이름으로 쳐도 원래 표기가 나와요.']],
     ['v0.50.0', '2026-11-27', ['관리자 전용 ‘곡 관리’ 페이지가 생겼어요. 곡 추가·고치기·지우기와 앨범 사진 고르기를 한곳에서 해요.']],
