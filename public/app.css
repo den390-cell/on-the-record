@@ -560,7 +560,7 @@ body { font-family: var(--font-body); }
 .page-head h1, .section-title, .pick-card h2, .song-top h1, .kpi .k-val, .yc-big b, .notice h2, .sheet h2, .tabs .logo { font-family: var(--font-head); font-weight: var(--head-w); letter-spacing: 0; }
 .page-head h1 { font-size: 36px; line-height: 1.05; }
 .section-title { font-size: 20px; }
-.tj, .big-tj .tj, .row .score { font-family: var(--font-head); font-weight: var(--head-w); color: var(--num); letter-spacing: .5px; }
+.tj, .big-tj .tj, .row .score { font-family: var(--font-num, var(--font-head)); font-weight: var(--head-w); color: var(--num); letter-spacing: .5px; }
 .btn.primary { background: var(--primary); color: var(--on-primary); }
 .chip[aria-pressed="true"] { background: var(--pill-on); color: var(--on-pill-on); }
 .seg .on { color: var(--on-pill-on); background: var(--pill-on); }
@@ -580,7 +580,7 @@ body { font-family: var(--font-body); }
 }
 .next-bar { background: var(--next-bg); color: var(--next-fg); }
 .next-bar strong { color: var(--next-fg); }
-.next-bar .nb-tj { font-family: var(--font-head); font-weight: var(--head-w); color: var(--num-next); font-size: 22px; }
+.next-bar .nb-tj { font-family: var(--font-num, var(--font-head)); font-weight: var(--head-w); color: var(--num-next); font-size: 22px; }
 .next-bar .btn.primary { background: var(--num-next); color: var(--next-bg); }
 @media (min-width: 900px) {
   .next-bar { background: var(--next-bg); }
@@ -713,3 +713,120 @@ body { font-family: var(--font-body); }
 @media (max-width: 899px) { .next-bar .nb-tj { font-size: 18px; } }
 .nb-memo { background: color-mix(in srgb, var(--next-fg) 12%, transparent); color: var(--next-fg); }
 :root[data-theme="b"] .nb-memo { background: rgba(255,255,255,.14); color: #fff; }
+
+/* ======================================================================
+   v0.54.0 디자인 4개 더 — d 원정 기록부 / e 카세트테이프 / f 콘서트 티켓 / g 악보
+   ====================================================================== */
+:root[data-theme="d"] {
+  --bg: #0B0A0A; --outer: #050404; --card: #171313; --card2: #241D1B; --seg-on: #B3202A; --line: #3A2C24;
+  --text: #ECE3D2; --muted: #9A8F80; --chev: #6E6357; --tab-off: #9A8F80; --tabbar: #100D0D;
+  --accent: #B3202A; --on-accent: #FFFFFF; --next-bg: #171313; --next-text: #9A8F80;
+  --font-body: 'IBM Plex Sans KR', 'Noto Sans KR', system-ui, sans-serif; --font-head: 'Hahmlet', 'Noto Serif KR', serif; --font-num: 'Oswald', 'IBM Plex Sans KR', sans-serif; --head-w: 800;
+  --num: #D4A64A; --primary: #B3202A; --on-primary: #fff; --pill-on: #B3202A; --on-pill-on: #fff;
+  --hero-bg: #141010; --hero-fg: #ECE3D2; --hero-sub: #9A8F80; --hero-btn: transparent; --hero-btn-fg: #D4A64A;
+  --next-fg: #ECE3D2; --num-next: #D4A64A; --badge-bg: #B3202A; --badge-fg: #fff; --tab-on-bg: #B3202A; --tab-on-fg: #fff; --hover: #1E1817;
+}
+:root[data-theme="e"] {
+  --bg: #16282B; --outer: #0B1517; --card: #203A3E; --card2: #2B4A4F; --seg-on: #FF7A30; --line: #2E4A4E;
+  --text: #F3EDE2; --muted: #9DB3B0; --chev: #6F8A88; --tab-off: #9DB3B0; --tabbar: #0F1D1F;
+  --accent: #FF7A30; --on-accent: #2A1405; --next-bg: #FFC64A; --next-text: #5A4512;
+  --font-body: 'Nanum Gothic', 'Noto Sans KR', system-ui, sans-serif; --font-head: 'Jua', 'Nanum Gothic', sans-serif; --head-w: 400;
+  --num: #FFC64A; --primary: #FF7A30; --on-primary: #2A1405; --pill-on: #FF7A30; --on-pill-on: #2A1405;
+  --hero-bg: #F3EDE2; --hero-fg: #2A2420; --hero-sub: #6B6157; --hero-btn: #2A2420; --hero-btn-fg: #F3EDE2;
+  --next-fg: #2A2420; --num-next: #2A2420; --badge-bg: #FF7A30; --badge-fg: #2A1405; --tab-on-bg: #FF7A30; --tab-on-fg: #2A1405; --hover: #24414A;
+}
+:root[data-theme="f"] {
+  color-scheme: light;
+  --bg: #E9ECF5; --outer: #D3D8E8; --card: #FFFFFF; --card2: #E3E7F2; --seg-on: #1B1F3B; --line: #E1E5F0;
+  --text: #1B1F3B; --muted: #5B6080; --chev: #A3A8C0; --tab-off: #5B6080; --tabbar: #FFFFFF;
+  --accent: #FF3B5C; --on-accent: #FFFFFF; --next-bg: #1B1F3B; --next-text: #AEB3D0;
+  --font-body: 'Nanum Gothic', 'Noto Sans KR', system-ui, sans-serif; --font-head: 'Gasoek One', 'Nanum Gothic', sans-serif; --head-w: 400;
+  --num: #FF3B5C; --primary: #1B1F3B; --on-primary: #fff; --pill-on: #1B1F3B; --on-pill-on: #fff;
+  --hero-bg: #BFEFDD; --hero-fg: #1B1F3B; --hero-sub: #3E5A55; --hero-btn: #FFFFFF; --hero-btn-fg: #1B1F3B;
+  --next-fg: #FFFFFF; --num-next: #FF3B5C; --badge-bg: #FF3B5C; --badge-fg: #fff; --tab-on-bg: #FF3B5C; --tab-on-fg: #fff; --hover: #F3F5FB;
+}
+:root[data-theme="g"] {
+  color-scheme: light;
+  --bg: #F7F7F5; --outer: #E2E2DE; --card: #FFFFFF; --card2: #EFEFEC; --seg-on: #111111; --line: #E2E2E2;
+  --text: #111111; --muted: #6B6B6B; --chev: #B0B0B0; --tab-off: #6B6B6B; --tabbar: #FFFFFF;
+  --accent: #D7263D; --on-accent: #FFFFFF; --next-bg: #111111; --next-text: #B5B5B5;
+  --font-body: 'Nanum Gothic', 'Noto Sans KR', system-ui, sans-serif; --font-head: 'Nanum Myeongjo', 'Noto Serif KR', serif; --head-w: 800;
+  --num: #D7263D; --primary: #111111; --on-primary: #fff; --pill-on: #111111; --on-pill-on: #fff;
+  --hero-bg: #FFFFFF; --hero-fg: #111111; --hero-sub: #6B6B6B; --hero-btn: #FFFFFF; --hero-btn-fg: #111111;
+  --next-fg: #FFFFFF; --num-next: #FFFFFF; --badge-bg: #D7263D; --badge-fg: #fff; --tab-on-bg: #111111; --tab-on-fg: #fff; --hover: #F4F4F2;
+}
+
+/* d 원정 기록부: 깎인 모서리, 붉은 사선, 금색 밑줄 */
+:root[data-theme="d"] body { background: radial-gradient(90% 40% at 100% 0, rgba(179,32,42,.2), transparent 70%), repeating-linear-gradient(135deg, transparent 0 22px, rgba(255,255,255,.018) 22px 23px), #0B0A0A fixed; }
+:root[data-theme="d"] .card, :root[data-theme="d"] .btn, :root[data-theme="d"] .chip, :root[data-theme="d"] .search, :root[data-theme="d"] .cover, :root[data-theme="d"] .ns-item, :root[data-theme="d"] .seg, :root[data-theme="d"] .seg .on, :root[data-theme="d"] .next-bar, :root[data-theme="d"] .tabs a, :root[data-theme="d"] .page-head .sub { border-radius: 0; }
+:root[data-theme="d"] .card, :root[data-theme="d"] .ns-item { clip-path: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
+:root[data-theme="d"] .btn, :root[data-theme="d"] .chip, :root[data-theme="d"] .cover, :root[data-theme="d"] .page-head .sub { clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+:root[data-theme="d"] .card { box-shadow: inset 0 0 0 1px #3A2C24; }
+:root[data-theme="d"] .page-head .sub { background: transparent; box-shadow: inset 0 0 0 1px #4A3A2C; color: #D4A64A; }
+:root[data-theme="d"] .pick-card, :root[data-theme="d"] .song-top { border-radius: 0; box-shadow: inset 0 0 0 1px #4A3A2C; }
+:root[data-theme="d"] .pick-card .deco, :root[data-theme="d"] .song-top .deco, :root[data-theme="d"] .year-card .deco { display: block; position: absolute; z-index: 0; right: -40px; top: 0; width: 170px; height: 100%; background: linear-gradient(100deg, transparent 0 30%, #B3202A 30% 46%, transparent 46% 54%, rgba(179,32,42,.35) 54% 60%, transparent 60%); }
+:root[data-theme="d"] .pick-card::after, :root[data-theme="d"] .song-top::after { content: ''; position: absolute; left: 10px; bottom: 10px; width: 26px; height: 26px; border-left: 2px solid #D4A64A; border-bottom: 2px solid #D4A64A; }
+:root[data-theme="d"] .pick-card .slide-label { color: #D4A64A; letter-spacing: 2px; }
+:root[data-theme="d"] .pick-card h2, :root[data-theme="d"] .song-top h1 { border-bottom: 2px solid #D4A64A; padding-bottom: 6px; }
+:root[data-theme="d"] .pick-card .tj, :root[data-theme="d"] .big-tj { background: transparent; padding: 0; }
+:root[data-theme="d"] .pick-card .tj { font-size: 44px; letter-spacing: 3px; }
+:root[data-theme="d"] .pick-card .btn:not(.primary):not(.ghost), :root[data-theme="d"] .btn:not(.primary):not(.ghost):not(.google) { box-shadow: inset 0 0 0 1px #D4A64A; color: #D4A64A; background: transparent; }
+:root[data-theme="d"] .cover { filter: saturate(.8) contrast(1.08); }
+:root[data-theme="d"] .section-title { padding-left: 18px; background: linear-gradient(45deg, transparent 30%, #B3202A 30% 70%, transparent 70%) left center / 10px 10px no-repeat; }
+:root[data-theme="d"] .dots button { border-radius: 0; transform: skewX(-20deg); }
+:root[data-theme="d"] .tabs a.on { transform: skewX(-12deg); }
+:root[data-theme="d"] .next-bar { box-shadow: inset 0 0 0 1px #4A3A2C; border-left: 4px solid #B3202A; }
+:root[data-theme="d"] .new-badge { border-radius: 0; transform: rotate(-6deg); }
+:root[data-theme="d"] .year-card { background: #141010; }
+:root[data-theme="d"] .year-card .deco { opacity: .6; }
+@media (max-width: 899px) { :root[data-theme="d"] .tabs { border-radius: 0; left: 0; right: 0; bottom: 0; height: calc(66px + env(safe-area-inset-bottom)); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); box-shadow: inset 0 1px 0 #3A2C24; } }
+
+/* e 카세트테이프: 라벨 줄무늬 + 테이프 릴 */
+:root[data-theme="e"] .pick-card, :root[data-theme="e"] .song-top { border-radius: 14px; border: 8px solid #2A2420; padding-top: 112px; }
+:root[data-theme="e"] .pick-card::before, :root[data-theme="e"] .song-top::before { content: ''; position: absolute; left: 0; right: 0; top: 62px; height: 28px; background: linear-gradient(180deg, #F25C3B 0 33%, #FFC64A 33% 66%, #3FA7A0 66%); }
+:root[data-theme="e"] .pick-card .deco, :root[data-theme="e"] .song-top .deco { display: block; position: absolute; right: 18px; top: 44px; width: 150px; height: 62px; border-radius: 31px; background: #2A2420; z-index: 1; }
+:root[data-theme="e"] .pick-card .deco::before, :root[data-theme="e"] .pick-card .deco::after, :root[data-theme="e"] .song-top .deco::before, :root[data-theme="e"] .song-top .deco::after { content: ''; position: absolute; top: 9px; width: 44px; height: 44px; border-radius: 50%; background: repeating-conic-gradient(#F3EDE2 0 12deg, #C9C0B2 12deg 30deg); box-shadow: inset 0 0 0 14px #2A2420; }
+:root[data-theme="e"] .deco::before { left: 10px; } :root[data-theme="e"] .deco::after { right: 10px; }
+:root[data-theme="e"] .pick-card .slide-label { color: #2A2420; font-family: var(--font-head); font-size: 15px; }
+:root[data-theme="e"] .pick-card .tj { background: #2A2420; color: #FFC64A; }
+:root[data-theme="e"] .big-tj { background: #2A2420; } :root[data-theme="e"] .big-tj .tj { color: #FFC64A; }
+:root[data-theme="e"] .pick-card .btn.ghost { color: #6B6157; }
+:root[data-theme="e"] .next-bar .btn.primary { background: #2A2420; color: #FFC64A; }
+
+/* f 콘서트 티켓: 옆이 파인 표, 점선, 바코드 */
+:root[data-theme="f"] .pick-card, :root[data-theme="f"] .song-top { border-radius: 16px;
+  -webkit-mask: radial-gradient(circle 12px at 0 calc(100% - 58px), #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 12px at 100% calc(100% - 58px), #0000 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 12px at 0 calc(100% - 58px), #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 12px at 100% calc(100% - 58px), #0000 98%, #000) right / 51% 100% no-repeat; }
+:root[data-theme="f"] .pick-card::after, :root[data-theme="f"] .song-top::after { content: ''; position: absolute; left: 18px; right: 18px; top: calc(100% - 58px); border-top: 2px dashed rgba(27,31,59,.3); }
+:root[data-theme="f"] .pick-card .deco, :root[data-theme="f"] .song-top .deco { display: block; position: absolute; right: 18px; top: 18px; width: 56px; height: 140px; background: repeating-linear-gradient(180deg, #1B1F3B 0 3px, transparent 3px 5px, #1B1F3B 5px 6px, transparent 6px 10px, #1B1F3B 10px 14px, transparent 14px 16px); opacity: .85; }
+:root[data-theme="f"] .pick-card .slide-label { color: #FF3B5C; font-family: var(--font-head); letter-spacing: 1px; }
+:root[data-theme="f"] .pick-card .tj, :root[data-theme="f"] .big-tj { background: transparent; padding: 0; }
+:root[data-theme="f"] .ns-item { background: #fff; border-radius: 10px; border-top: 6px solid #FF3B5C; }
+:root[data-theme="f"] .ns-item:nth-child(3n+2) { border-top-color: #3B6BFF; } :root[data-theme="f"] .ns-item:nth-child(3n+3) { border-top-color: #18B27E; }
+:root[data-theme="f"] .kpi { border-top: 6px solid #FF3B5C; }
+:root[data-theme="f"] .next-bar .btn.primary { background: #FF3B5C; color: #fff; }
+:root[data-theme="f"] .btn.google { background: #1B1F3B; color: #fff; }
+
+/* g 악보: 오선, 높은음자리표, 명조 */
+:root[data-theme="g"] .card, :root[data-theme="g"] .btn, :root[data-theme="g"] .chip, :root[data-theme="g"] .search, :root[data-theme="g"] .ns-item, :root[data-theme="g"] .seg, :root[data-theme="g"] .seg .on, :root[data-theme="g"] .next-bar, :root[data-theme="g"] .tabs, :root[data-theme="g"] .tabs a { border-radius: 3px; }
+:root[data-theme="g"] .card { box-shadow: inset 0 0 0 1px #E0E0DC; }
+:root[data-theme="g"] .btn:not(.primary):not(.ghost) { box-shadow: inset 0 0 0 1.5px #111; background: #fff; }
+:root[data-theme="g"] .pick-card, :root[data-theme="g"] .song-top { border-radius: 3px; box-shadow: inset 0 0 0 1px #DADADA; }
+:root[data-theme="g"] .pick-card .deco, :root[data-theme="g"] .song-top .deco { display: block; position: absolute; z-index: 0; right: 8px; top: -10px; font: 400 180px/1 'Nanum Myeongjo', serif; color: rgba(0,0,0,.06); }
+:root[data-theme="g"] .pick-card .deco::before, :root[data-theme="g"] .song-top .deco::before { content: '𝄞'; }
+:root[data-theme="g"] .pick-card h2, :root[data-theme="g"] .song-top h1 { padding-bottom: 10px; background: repeating-linear-gradient(180deg, transparent 0 3px, #D5D5D5 3px 4px) bottom / 100% 20px no-repeat; }
+:root[data-theme="g"] .pick-card .slide-label { font-family: var(--font-head); font-style: italic; color: #111; }
+:root[data-theme="g"] .pick-card .tj, :root[data-theme="g"] .big-tj { background: transparent; padding: 0; }
+:root[data-theme="g"] .cover { border-radius: 2px; }
+:root[data-theme="g"] .new-badge { border-radius: 2px; }
+:root[data-theme="g"] .next-bar .btn.primary { background: #D7263D; color: #fff; }
+:root[data-theme="g"] .btn.google { background: #111; color: #fff; }
+:root[data-theme="g"] .row .score { font-style: italic; }
+:root[data-theme="g"] .memo-item p { font-family: var(--font-head); }
+@media (min-width: 900px) {
+  :root[data-theme="f"] .tabs { background: #1B1F3B; } :root[data-theme="f"] .tabs .logo { color: #fff; } :root[data-theme="f"] .tabs a { color: #AEB3D0; }
+  :root[data-theme="g"] .tabs { box-shadow: inset 0 0 0 1px #E0E0DC; }
+}
+.design-picks { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+
+.pick-card .cover, .song-top .cover { box-shadow: none; }
