@@ -17,7 +17,8 @@
     season: 'otr:season:v1',
     name: 'otr:profile-name:v1',
     skills: 'otr:my-skill:v1',
-    photo: 'otr:photo-theme:v1'
+    photo: 'otr:photo-theme:v1',
+    design: 'otr:design:v1'
   };
   const read = (k, fallback) => {
     try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (_) { return fallback; }
@@ -659,7 +660,7 @@
     const result = (s, slide, again) => {
       const memo = songMemos(s.id).find((o) => o.x.memo || o.x.feedback);
       return `
-      <section class="card pick-card" data-slide="${slide}" aria-live="polite">
+      <section class="card pick-card" data-slide="${slide}" aria-live="polite"><span class="deco" aria-hidden="true"></span>
         <span class="slide-label">${slide ? '맞춤 뽑기' : '한 곡 뽑기'}</span>
         ${coverHTML(s)}
         <h2>${esc(s.title)}${newBadge(s)}</h2>
@@ -677,7 +678,7 @@
     };
     const s0 = BY_ID.get(lastPick), s1 = BY_ID.get(lastFit);
     const slide0 = s0 ? result(s0, 0, 'pick') : `
-      <section class="card pick-card" data-slide="0">
+      <section class="card pick-card" data-slide="0"><span class="deco" aria-hidden="true"></span>
         <span class="slide-label">한 곡 뽑기</span>
         <span class="cover" style="width:168px;height:168px;background:var(--card2);font-size:48px" aria-hidden="true">?</span>
         <h2>오늘 뭐 부르지?</h2>
@@ -686,7 +687,7 @@
         <span class="swipe-hint">옆으로 넘기면 맞춤 뽑기 ›</span>
       </section>`;
     const slide1 = s1 ? result(s1, 1, 'pick-fit') : `
-      <section class="card pick-card" data-slide="1">
+      <section class="card pick-card" data-slide="1"><span class="deco" aria-hidden="true"></span>
         <span class="slide-label">맞춤 뽑기</span>
         <span class="cover fit-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">🎤</span>
         <h2>내 목소리에 맞는 곡</h2>
@@ -793,7 +794,7 @@
     return `
       <button type="button" class="back" data-act="back">‹ 뒤로</button>
       <div class="song-layout">
-        <div class="song-top">
+        <div class="song-top"><span class="deco" aria-hidden="true"></span>
           ${coverHTML(s)}
           <h1>${esc(s.title)}${newBadge(s)}</h1>
           <span class="artist">${esc(s.artist)}</span>
@@ -978,7 +979,7 @@
     const sc = sung.map((e) => n[noteKey(e)]).filter((x) => x && Number.isFinite(x.score)).map((x) => x.score);
     const months = cnt(sung.map((e) => String(e.date).slice(5, 7)))[0];
     const ts = topSong && BY_ID.get(topSong[0]);
-    return `<section class="card year-card">
+    return `<section class="card year-card"><span class="deco" aria-hidden="true"></span>
       <span class="yc-label">${y} 나의 노래방 결산</span>
       <div class="yc-big"><b>${sung.length}</b>번 불렀어요 · <b>${new Set(sung.map((e) => e.id)).size}</b>곡</div>
       <div class="yc-grid">
@@ -1112,6 +1113,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.54.0', '2026-11-28', ['화면 디자인을 새로 바꿨어요. 기본은 ‘레코드 가게’(밝은 바탕, 앨범 재킷과 LP판)예요.', '설정 → 디자인에서 ‘노래방 화면’, ‘노래 일지’로 바꿀 수 있어요. 화면 틀은 같고 색·글씨체·꾸밈만 바뀌어요.', '아래 메뉴가 떠 있는 막대 모양이 되고, 신곡·통계·결산 카드가 더 알록달록해졌어요.']],
     ['v0.53.0', '2026-11-27', ['메인 카드를 옆으로 넘기면 맞춤 뽑기가 나와요. 내가 편하게 부른 곡 중에서 골라요.', '최근에 뽑은 곡은 다시 안 나와요.', '넣은 지 2주 안 된 곡에 NEW 표시가 붙고 메인에 모여요.', '기록 탭이 메모 탭으로, 일기장이 일지로 바뀌었어요. 곡을 열면 내가 남긴 메모가 보이고, 다음에 부를 곡에 메모가 있으면 알려 줘요.', '불렀어요에 “오늘 어땠나요?” 고르기가 생기고, 남기면 지난 점수와 비교해 알려 줘요.', '통계에 점수 그래프와 올해 결산 카드가 생겼어요.']],
     ['v0.52.0', '2026-11-27', ['처음 열면 뜨는 공지 창이 돌아왔어요. 관리자가 곡 관리에서 내용과 표시 여부를 정해요.', '곡을 추가하면 30초 안에 앱에 반영돼요.']],
     ['v0.51.1', '2026-11-27', ['로그아웃을 눌러도 로그아웃이 안 되던 문제를 고쳤어요.', '다른 기기에서 지운 책갈피·숙련도가 다시 살아나던 문제를 고쳤어요.', '로그인할 때 이 기기 기록이 사라지거나 두 번 올라가던 문제를 고쳤어요.', '미션 성공 횟수가 로그인할 때 0으로 돌아가던 문제를 고쳤어요.', '인터넷이 끊겨도 노래책이 열려요.']],
@@ -1151,16 +1153,32 @@
     const tabbar = hsl2rgb(dh, S(ds, 0.45), 0.065), outer = hsl2rgb(dh, S(ds, 0.4), 0.04), line = hsl2rgb(dh, S(ds, 0.3), 0.2), next = hsl2rgb(ah, Math.min(as, 0.5), 0.17);
     return { accent: hex(...accent), onAccent: lum(accent) > 0.35 ? '#0B0B0D' : '#FFFFFF', bg: hex(...bg), card: hex(...card), card2: hex(...card2), segOn: hex(...segOn), tabbar: hex(...tabbar), outer: hex(...outer), line: hex(...line), next: hex(...next), nextText: hex(...hsl2rgb(ah, 0.3, 0.82)) };
   }
+  const DESIGNS = [['a', '노래방 화면'], ['b', '레코드 가게'], ['c', '노래 일지']];
+  const THEME_BG = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB' };
+  const THEME_FONT = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;800', c: 'Gaegu:wght@400;700&family=Gowun+Dodum' };
+  function applyDesign() {
+    let t = read(KEY.design, 'b'); if (!THEME_BG[t]) t = 'b';
+    document.documentElement.dataset.theme = t;
+    const href = 'https://fonts.googleapis.com/css2?family=' + THEME_FONT[t] + '&display=swap';
+    let l = document.getElementById('themeFont');
+    if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'themeFont'; document.head.appendChild(l); }
+    if (l.getAttribute('href') !== href) l.setAttribute('href', href);
+    applyPhoto();
+  }
   function applyPhoto() {
     const p = read(KEY.photo, null);
     const root = document.documentElement.style;
-    const map = { '--accent': 'accent', '--on-accent': 'onAccent', '--bg': 'bg', '--card': 'card', '--card2': 'card2', '--seg-on': 'segOn', '--tabbar': 'tabbar', '--outer': 'outer', '--line': 'line', '--next-bg': 'next', '--next-text': 'nextText' };
+    const full = { '--accent': 'accent', '--on-accent': 'onAccent', '--bg': 'bg', '--card': 'card', '--card2': 'card2', '--seg-on': 'segOn', '--tabbar': 'tabbar', '--outer': 'outer', '--line': 'line', '--next-bg': 'next', '--next-text': 'nextText' };
+    // 노래방 화면(어두운 디자인)은 사진 색으로 화면 전체를, 밝은 디자인은 강조색(재킷 색)만 바꿔요
+    const dark = document.documentElement.dataset.theme === 'a';
+    const map = dark ? full : { '--accent': 'accent', '--on-accent': 'onAccent' };
+    Object.keys(full).forEach((v) => { if (!(v in map)) root.removeProperty(v); });
     Object.entries(map).forEach(([v, k]) => { if (p && p[k]) root.setProperty(v, p[k]); else root.removeProperty(v); });
     // 고른 사진을 화면에도 보여 줘요: 메인 맨 위 큰 사진 + 모든 화면 위쪽에 흐린 사진
     const big = p && (p.image || p.thumb), wash = p && (p.wash || p.thumb);
     if (big) { root.setProperty('--photo-url', `url("${big}")`); root.setProperty('--photo-wash', `url("${wash}")`); document.documentElement.dataset.photo = '1'; }
     else { root.removeProperty('--photo-url'); root.removeProperty('--photo-wash'); delete document.documentElement.dataset.photo; }
-    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = (p && p.bg) || '#111113';
+    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = (dark && p && p.bg) || THEME_BG[document.documentElement.dataset.theme] || '#EDEEF1';
   }
   function pickPhoto() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
@@ -1197,6 +1215,12 @@
     const season = read(KEY.season, '') || '';
     const photo = read(KEY.photo, null);
     const installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    const design = document.documentElement.dataset.theme || 'b';
+    const DP = {
+      a: { bg: '#0C1442', html: '<i style="height:44px;background:linear-gradient(180deg,#1A2A8C,#101A5C);border:2px solid #3C4FC0;border-radius:8px"></i><i style="height:7px;width:70%;background:linear-gradient(90deg,#FFE14D 60%,#fff 60%)"></i><i style="height:12px;width:50%;background:#FFE14D"></i>' },
+      b: { bg: '#EDEEF1', html: '<i style="height:44px;background:#E8508E;border-radius:3px 10px 10px 3px"></i><i style="height:7px;width:70%;background:#15161A"></i><i style="height:12px;width:50%;background:#15161A"></i>' },
+      c: { bg: '#EFEAFB', html: '<i style="height:44px;background:#fff;border-radius:8px"></i><i style="height:7px;width:70%;background:linear-gradient(transparent 40%,#FFE07A 40%)"></i><i style="height:12px;width:50%;background:#6A4DF0"></i>' }
+    };
     const swatches = [['배경', '--bg'], ['카드', '--card'], ['버튼', '--accent'], ['보조', '--card2'], ['글씨', '--text']];
     const profile = auth.user ? `
           <section class="card profile">
@@ -1226,8 +1250,12 @@
           <a class="card" href="/admin.html" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)">
             <span style="flex:1"><span style="display:flex;gap:8px;align-items:center"><strong style="font-size:16px">곡 관리</strong><span class="badge-admin">관리자</span></span><span class="muted" style="font-size:13px">곡 추가 · 고치기 · 지우기 · 사진 고르기</span></span><span class="chev" style="color:var(--chev)">›</span>
           </a>` : ''}
+          <section class="card" aria-label="디자인">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;gap:8px"><span class="section-title" style="margin:0">디자인</span><span class="muted" style="font-size:13px">화면 틀은 그대로, 분위기만 바뀌어요</span></div>
+            <div class="design-picks">${DESIGNS.map(([v, l]) => `<button type="button" class="dp" data-design="${v}" aria-pressed="${design === v}"><span class="pv" style="background:${DP[v].bg}">${design === v ? '<span class="ck">✓</span>' : ''}${DP[v].html}</span><span class="nm">${l}</span></button>`).join('')}</div>
+          </section>
           <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">화면 색</span><span class="muted" style="font-size:13px">내 사진에서 색을 뽑아요</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">화면 색</span><span class="muted" style="font-size:13px">${design === 'a' ? '내 사진에서 색을 뽑아요' : '내 사진 색으로 재킷 색을 바꿔요'}</span></div>
             <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
               ${photo && photo.thumb ? `<img class="photo" src="${esc(photo.thumb)}" alt="고른 사진">` : '<span class="photo empty-photo">사진 없음</span>'}
               <div style="display:flex;gap:8px">${swatches.map(([l, v]) => `<span class="sw"><i style="background:var(${v})"></i>${l}</span>`).join('')}</div>
@@ -1294,6 +1322,7 @@
     if (d.unqueue) { removeQueue(d.unqueue); toast('대기에서 뺐어요'); return; }
     if (d.go) { location.hash = d.go; return; }
     if (d.month) { const [y, m] = statMonth.split('-').map(Number); const nd = new Date(y, m - 1 + Number(d.month), 1); const next = `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}`; if (next <= thisMonth()) { statMonth = next; render(); } return; }
+    if (d.design !== undefined) { write(KEY.design, d.design); applyDesign(); render(); toast(`디자인을 ‘${(DESIGNS.find((x) => x[0] === d.design) || [, ''])[1]}’(으)로 바꿨어요`); return; }
     if (d.season !== undefined) { write(KEY.season, d.season); applySeason(); render(); return; }
     if (d.fbpick) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); return; }
     if (d.slideTo !== undefined) { const el = $('#pickSwipe'); if (el) el.scrollTo({ left: el.clientWidth * Number(d.slideTo), behavior: 'smooth' }); return; }
@@ -1388,7 +1417,7 @@
 
   // ---------- 시작 ----------
   async function start() {
-    applySeason(); applyPhoto();
+    applySeason(); applyDesign();
     const authReturn = /access_token=|error_description=/.test(location.hash);
     const authP = initAuth().then(loadGlobalRank);
     try {
