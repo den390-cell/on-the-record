@@ -623,7 +623,7 @@
   }
 
   // ---------- 화면: 뽑기 ----------
-  let lastPick = null, lastFit = null, pickSlide = 0;
+  let lastPick = null, lastFit = null, lastUnsung = null, pickSlide = 0;
   // 최근에 뽑은 곡은 다시 안 나오게 (설정에서 끌 수 있어요)
   function freshOnly(pool, on) {
     if (!on || pool.length < 3) return pool;
@@ -637,16 +637,25 @@
       && (!set.skills.length || set.skills.includes(mySkill(s.id)))
       && (!set.favOnly || f.has(s.id)));
   }
-  function doPick(fit) {
+  // 안 불러 본 곡: 책갈피·플레이리스트에 담아만 두고 한 번도 안 부른 곡
+  function unsungPool() {
+    const sungIds = new Set(getHistory().filter((e) => e.type === 'sung').map((e) => e.id));
+    const fav = favs(), pl = new Set();
+    (auth.playlists || []).forEach((p) => p.songs.forEach((x) => pl.add(x.id)));
+    const pool = SONGS.filter((s) => (fav.has(s.id) || pl.has(s.id)) && !sungIds.has(s.id));
+    return { pool, fav: pool.filter((s) => fav.has(s.id)).length, pl: pool.filter((s) => pl.has(s.id)).length };
+  }
+  function doPick(mode) {
+    mode = Number(mode) || 0; // 0 한 곡 뽑기, 1 맞춤 뽑기, 2 안 불러 본 곡
     const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
-    const base = fit ? fitPool().pool : pickPool(set);
-    if (!base.length) { toast(fit ? '아직 맞춤 곡이 없어요. 숙련도나 키를 남겨 보세요' : '조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
+    const base = mode === 1 ? fitPool().pool : mode === 2 ? unsungPool().pool : pickPool(set);
+    if (!base.length) { toast(mode === 1 ? '아직 맞춤 곡이 없어요. 숙련도나 키를 남겨 보세요' : mode === 2 ? '담아 둔 곡을 모두 불러 봤어요! 책갈피를 더 모아 보세요' : '조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
     const pool = freshOnly(base, set.noRepeat !== false);
-    const prev = fit ? lastFit : lastPick;
+    const prev = [lastPick, lastFit, lastUnsung][mode];
     let s = pool[Math.floor(Math.random() * pool.length)];
     if (pool.length > 1 && prev && s.id === prev) s = pool[(pool.indexOf(s) + 1) % pool.length];
-    if (fit) lastFit = s.id; else lastPick = s.id;
-    pickSlide = fit ? 1 : 0;
+    if (mode === 1) lastFit = s.id; else if (mode === 2) lastUnsung = s.id; else lastPick = s.id;
+    pickSlide = mode;
     addHistory(s.id, 'picked');
     render();
     const c = $(`.pick-card[data-slide="${pickSlide}"] .cover`); if (c) c.classList.add('spin');
@@ -661,7 +670,7 @@
       const memo = songMemos(s.id).find((o) => o.x.memo || o.x.feedback);
       return `
       <section class="card pick-card" data-slide="${slide}" aria-live="polite"><span class="deco" aria-hidden="true"></span>
-        <span class="slide-label">${slide ? '맞춤 뽑기' : '한 곡 뽑기'}</span>
+        <span class="slide-label">${['한 곡 뽑기', '맞춤 뽑기', '안 불러 본 곡'][slide]}</span>
         ${coverHTML(s)}
         <h2>${esc(s.title)}${newBadge(s)}</h2>
         <span class="artist">${esc(s.artist)}</span>
@@ -676,7 +685,8 @@
         </div>
       </section>`;
     };
-    const s0 = BY_ID.get(lastPick), s1 = BY_ID.get(lastFit);
+    const s0 = BY_ID.get(lastPick), s1 = BY_ID.get(lastFit), s2 = BY_ID.get(lastUnsung);
+    const un = unsungPool();
     const slide0 = s0 ? result(s0, 0, 'pick') : `
       <section class="card pick-card" data-slide="0"><span class="deco" aria-hidden="true"></span>
         <span class="slide-label">한 곡 뽑기</span>
@@ -696,10 +706,20 @@
         <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick-fit" ${fit.pool.length ? '' : 'disabled'}>맞춤으로 뽑기</button></div>
         ${fit.pool.length ? '' : '<span class="swipe-hint">곡 정보에서 숙련도나 키를 남기면 여기 모여요</span>'}
       </section>`;
+    const slide2 = s2 ? result(s2, 2, 'pick-unsung') : `
+      <section class="card pick-card" data-slide="2"><span class="deco" aria-hidden="true"></span>
+        <span class="slide-label">안 불러 본 곡</span>
+        <span class="cover unsung-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">💿</span>
+        <h2>담아만 두고 아직 안 부른 곡</h2>
+        <span class="artist">책갈피·플레이리스트에 담은 곡 중 한 번도 안 부른 ${un.pool.length.toLocaleString()}곡에서 골라요</span>
+        <div class="fit-why"><span>책갈피 <b>${un.fav}</b></span><span>플레이리스트 <b>${un.pl}</b></span></div>
+        <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick-unsung" ${un.pool.length ? '' : 'disabled'}>안 불러 본 곡 뽑기</button></div>
+        ${un.pool.length ? '' : '<span class="swipe-hint">앨범에서 ☆을 눌러 책갈피를 모으면 여기 모여요</span>'}
+      </section>`;
     const card = `
       <div class="pick-swipe-wrap">
-        <div class="pick-swipe" id="pickSwipe" data-start="${pickSlide}">${slide0}${slide1}</div>
-        <div class="dots" role="tablist" aria-label="뽑기 종류"><button type="button" data-slide-to="0" aria-label="한 곡 뽑기" class="${pickSlide === 0 ? 'on' : ''}"></button><button type="button" data-slide-to="1" aria-label="맞춤 뽑기" class="${pickSlide === 1 ? 'on' : ''}"></button></div>
+        <div class="pick-swipe" id="pickSwipe" data-start="${pickSlide}">${slide0}${slide1}${slide2}</div>
+        <div class="dots" role="tablist" aria-label="뽑기 종류"><button type="button" data-slide-to="0" aria-label="한 곡 뽑기" class="${pickSlide === 0 ? 'on' : ''}"></button><button type="button" data-slide-to="1" aria-label="맞춤 뽑기" class="${pickSlide === 1 ? 'on' : ''}"></button><button type="button" data-slide-to="2" aria-label="안 불러 본 곡 뽑기" class="${pickSlide === 2 ? 'on' : ''}"></button></div>
       </div>`;
     const ns = newSongs();
     const newStrip = ns.length ? `
@@ -899,6 +919,22 @@
 
   // ---------- 화면: 통계 ----------
   let statMonth = thisMonth();
+  // 나만의 차트: 그 달에 많이 부른 곡 TOP 10, 지난달 순위와 비교
+  function chartOf(h, ym) {
+    const c = new Map();
+    h.forEach((e) => { if (e.type !== 'sung' || !String(e.date).startsWith(ym) || !BY_ID.has(e.id)) return; const o = c.get(e.id) || { id: e.id, n: 0, last: '' }; o.n++; if (String(e.at || e.date) > o.last) o.last = String(e.at || e.date); c.set(e.id, o); });
+    return [...c.values()].sort((a, b) => b.n - a.n || b.last.localeCompare(a.last));
+  }
+  function myChart(h, ym, prev) {
+    const now = chartOf(h, ym).slice(0, 10), before = chartOf(h, prev);
+    const pr = new Map(before.map((o, i) => [o.id, i + 1]));
+    const mv = (id, i) => { const p = pr.get(id); if (!p) return '<span class="ch-mv new">NEW</span>'; const d = p - (i + 1); return d > 0 ? `<span class="ch-mv up">▲${d}</span>` : d < 0 ? `<span class="ch-mv down">▼${-d}</span>` : '<span class="ch-mv same">–</span>'; };
+    const rows = now.map((o, i) => { const s = BY_ID.get(o.id); return `<a class="ch-row${i === 0 ? ' top' : ''}" href="#/song/${esc(o.id)}"><span class="ch-n">${i + 1}</span>${mv(o.id, i)}${coverHTML(s)}<span class="ch-meta"><span class="ch-t">${esc(s.title)}</span><span class="ch-a">${esc(s.artist)}</span></span><span class="ch-c">${o.n}번</span></a>`; }).join('');
+    return `<section class="card my-chart" aria-label="나만의 차트">
+      <div class="ch-head"><span class="section-title" style="margin:0">나만의 차트</span><span class="muted" style="font-size:13px">${monthLabel(ym)} 많이 부른 곡 TOP 10 · 지난달 순위와 비교</span></div>
+      ${now.length ? `<div class="ch-list">${rows}</div>` : '<p class="muted" style="margin:8px 0 0">이 달에 부른 곡이 생기면 차트가 만들어져요</p>'}
+    </section>`;
+  }
   function viewStats() {
     const ym = statMonth;
     const prev = (() => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 2, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; })();
@@ -913,7 +949,6 @@
     const avg = scored.length ? Math.round(scored.reduce((a, o) => a + o.x.score, 0) / scored.length) : null;
     const best = scored.slice().sort((a, b) => b.x.score - a.x.score)[0];
     const count = (arr, key) => { const c = new Map(); arr.forEach((v) => { const k = key(v); if (k) c.set(k, (c.get(k) || 0) + 1); }); return [...c.entries()].sort((a, b) => b[1] - a[1]); };
-    const rank = count(sung, (e) => e.id).slice(0, 5);
     const artists = count(sung, (e) => (BY_ID.get(e.id) || {}).artist).slice(0, 5);
     const genres = count(sung.flatMap((e) => (BY_ID.get(e.id) || { genre: [] }).genre.map((g) => ({ g }))), (o) => o.g).slice(0, 6);
     const views = Object.entries(read(KEY.monthStat + ym, {}) || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -929,11 +964,11 @@
         <section class="card kpi"><span class="k-label">평균 점수</span><span class="k-val">${avg == null ? '—' : avg + '점'}</span><span class="k-sub">${best ? `최고 ${best.x.score}점` : '점수를 남겨 보세요'}</span></section>
         <section class="card kpi"><span class="k-label">뽑은 곡</span><span class="k-val">${picked.length}곡</span><span class="k-sub">그중 ${pickedThenSung}곡 부름</span></section>
       </div>
+      ${myChart(h, ym, prev)}
       ${scoreGraph(h, n)}
       ${yearCard(ym.slice(0, 4), h, n)}
       <div class="stats-grid">
         <div class="stack">
-          <section class="card"><p class="section-title">이번 달 랭킹 · 많이 부른 곡</p>${rank.length ? rankRows(rank, '번') : '<p class="muted" style="margin:0">이 달에 부른 곡이 없어요</p>'}</section>
           ${auth.globalRank && auth.globalRank.length && ym === thisMonth() ? `<section class="card"><p class="section-title">모두의 랭킹 · 이번 달</p>${rankRows(auth.globalRank.slice(0, 5).map((r) => [String(r.song_id), Number(r.play_count)]), '번')}</section>` : ''}
           <section class="card"><p class="section-title">많이 열어 본 곡</p>${views.length ? rankRows(views, '회') : '<p class="muted" style="margin:0">아직 없어요</p>'}</section>
         </div>
@@ -1113,6 +1148,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.56.0', '2026-11-28', ['메인 카드를 한 번 더 넘기면 ‘안 불러 본 곡’ 뽑기가 나와요. 책갈피·플레이리스트에 담아만 두고 한 번도 안 부른 곡에서 골라요.', '통계에 ‘나만의 차트’가 생겼어요. 그 달에 많이 부른 곡 TOP 10을 지난달 순위와 비교해 ▲▼로 보여 줘요.']],
     ['v0.55.0', '2026-11-28', ['디자인 2개를 더 넣었어요: ‘은하 콘서트’(밤하늘·반짝이는 별·무대 조명), ‘몽글 구름’(파스텔·손그림 테두리·몽글몽글 구름). 설정 → 디자인에서 9개 중에 골라요.']],
     ['v0.54.0', '2026-11-28', ['화면 디자인을 새로 바꿨어요. 기본은 ‘레코드 가게’(밝은 바탕, 앨범 재킷과 LP판)예요.', '설정 → 디자인에서 ‘노래방 화면’, ‘노래 일지’로 바꿀 수 있어요. 화면 틀은 같고 색·글씨체·꾸밈만 바뀌어요.', '디자인 4개를 더 넣었어요: 심야 운행(검붉은색·금색, 깎인 모서리), 카세트테이프, 콘서트 티켓, 악보.', '아래 메뉴가 떠 있는 막대 모양이 되고, 신곡·통계·결산 카드가 더 알록달록해졌어요.']],
     ['v0.53.0', '2026-11-27', ['메인 카드를 옆으로 넘기면 맞춤 뽑기가 나와요. 내가 편하게 부른 곡 중에서 골라요.', '최근에 뽑은 곡은 다시 안 나와요.', '넣은 지 2주 안 된 곡에 NEW 표시가 붙고 메인에 모여요.', '기록 탭이 메모 탭으로, 일기장이 일지로 바뀌었어요. 곡을 열면 내가 남긴 메모가 보이고, 다음에 부를 곡에 메모가 있으면 알려 줘요.', '불렀어요에 “오늘 어땠나요?” 고르기가 생기고, 남기면 지난 점수와 비교해 알려 줘요.', '통계에 점수 그래프와 올해 결산 카드가 생겼어요.']],
@@ -1362,7 +1398,8 @@
     if (!act) return;
     const { arg } = route();
     if (act === 'pick') doPick(false);
-    else if (act === 'pick-fit') doPick(true);
+    else if (act === 'pick-fit') doPick(1);
+    else if (act === 'pick-unsung') doPick(2);
     else if (act === 'new-mission') { const m = missionState(); m.current = makeMission(); write(KEY.missions, m); render(); }
     else if (act === 'more') { book.limit += 120; refreshBookRows(); }
     else if (act === 'back') { if (window.history.length > 1) window.history.back(); else location.hash = '#/book'; }
