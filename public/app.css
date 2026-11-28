@@ -861,3 +861,83 @@ body { font-family: var(--font-body); }
 :root[data-theme="d"] .tabs a.on { box-shadow: inset 0 -2px 0 #E0B354; }
 :root[data-theme="d"] .pick-swipe { border-radius: 0; }
 :root[data-theme="d"] .section-title { display: inline-block; width: fit-content; flex: none; padding-right: 26px; }
+
+/* ======================================================================
+   v0.55.0 디자인 2개 더 — h 은하 콘서트 / i 몽글 구름
+   ====================================================================== */
+:root[data-theme="h"] {
+  --bg: #120B2E; --outer: #08051A; --card: #1E1548; --card2: #2A1F5E; --seg-on: #B08CFF; --line: #2E2466;
+  --text: #F6F1FF; --muted: #B7AEE0; --chev: #7D72B8; --tab-off: #B7AEE0; --tabbar: #1E1548;
+  --accent: #B08CFF; --on-accent: #1A0E3A; --next-bg: #C39BFF; --next-text: #3A2470;
+  --font-body: 'Nanum Gothic', 'Noto Sans KR', system-ui, sans-serif; --font-head: 'Orbit', 'Nanum Gothic', sans-serif; --head-w: 400;
+  --num: #6B2FE8; --primary: #1A0E3A; --on-primary: #fff; --pill-on: #FF8FC8; --on-pill-on: #1A0E3A;
+  --hero-bg: linear-gradient(160deg, #FF8FC8 0%, #B08CFF 52%, #6FD3FF 100%); --hero-fg: #1A0E3A; --hero-sub: rgba(26,14,58,.72);
+  --hero-btn: rgba(255,255,255,.5); --hero-btn-fg: #1A0E3A;
+  --next-fg: #1A0E3A; --num-next: #1A0E3A; --badge-bg: #FFE36E; --badge-fg: #1A0E3A; --tab-on-bg: linear-gradient(90deg, #FF8FC8, #B08CFF); --tab-on-fg: #1A0E3A; --hover: #261B57;
+}
+:root[data-theme="i"] {
+  color-scheme: light;
+  --bg: #E6F2FF; --outer: #CFE4FA; --card: #FFFFFF; --card2: #F1F6FC; --seg-on: #BFE2FF; --line: #D9E6F2;
+  --text: #4A3B34; --muted: #8A7A70; --chev: #B9ABA2; --tab-off: #8A7A70; --tabbar: #FFFFFF;
+  --accent: #FFA6BE; --on-accent: #4A3B34; --next-bg: #FFFFFF; --next-text: #8A7A70;
+  --font-body: 'Gowun Dodum', 'Noto Sans KR', system-ui, sans-serif; --font-head: 'Dongle', 'Gowun Dodum', sans-serif; --head-w: 700;
+  --num: #4A3B34; --primary: #FFA6BE; --on-primary: #4A3B34; --pill-on: #BFE2FF; --on-pill-on: #4A3B34;
+  --hero-bg: #FFFFFF; --hero-fg: #4A3B34; --hero-sub: #8A7A70; --hero-btn: #FFFFFF; --hero-btn-fg: #4A3B34;
+  --next-fg: #4A3B34; --num-next: #4A3B34; --badge-bg: #FFA6BE; --badge-fg: #4A3B34; --tab-on-bg: #BFE2FF; --tab-on-fg: #4A3B34; --hover: #F4F9FF;
+}
+/* h 은하 콘서트 */
+:root[data-theme="h"] body { background:
+  radial-gradient(1.5px 1.5px at 20% 12%, #fff, transparent), radial-gradient(1px 1px at 70% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 85% 30%, #FFE36E, transparent),
+  radial-gradient(1px 1px at 10% 55%, #fff, transparent), radial-gradient(1.5px 1.5px at 60% 70%, #fff, transparent), radial-gradient(1px 1px at 35% 88%, #C9B8FF, transparent),
+  radial-gradient(1px 1px at 45% 35%, #fff, transparent), radial-gradient(1.5px 1.5px at 92% 75%, #fff, transparent),
+  radial-gradient(70% 30% at 50% 0, rgba(176,140,255,.35), transparent 70%), #120B2E fixed; background-size: 100% 600px, 100% 600px, 100% 600px, 100% 600px, 100% 600px, 100% 600px, 100% 600px, 100% 600px, 100% 100%, auto; }
+:root[data-theme="h"] .card, :root[data-theme="h"] .ns-item { border-radius: 22px; box-shadow: inset 0 0 0 1px rgba(201,184,255,.22); }
+:root[data-theme="h"] .btn, :root[data-theme="h"] .chip, :root[data-theme="h"] .search, :root[data-theme="h"] .seg, :root[data-theme="h"] .seg .on, :root[data-theme="h"] .tabs a, :root[data-theme="h"] .next-bar { border-radius: 999px; }
+:root[data-theme="h"] .pick-card, :root[data-theme="h"] .song-top { border-radius: 28px; box-shadow: 0 0 0 2px rgba(255,255,255,.6), 0 12px 40px rgba(176,140,255,.45); }
+:root[data-theme="h"] .pick-card::before, :root[data-theme="h"] .song-top::before { content: ''; position: absolute; inset: 0; z-index: 0; background: conic-gradient(from 200deg at 50% -10%, transparent 0 10deg, rgba(255,255,255,.35) 14deg, transparent 22deg 40deg, rgba(255,255,255,.25) 45deg, transparent 52deg); }
+:root[data-theme="h"] .pick-card .deco, :root[data-theme="h"] .song-top .deco { display: block; position: absolute; z-index: 0; right: 18px; top: 18px; width: 100px; height: 100px; background: #fff; opacity: .9; clip-path: polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); }
+:root[data-theme="h"] .pick-card .cover, :root[data-theme="h"] .song-top .cover { border-radius: 18px; box-shadow: 0 0 0 3px #fff; }
+:root[data-theme="h"] .pick-card .tj, :root[data-theme="h"] .big-tj { background: #fff; border-radius: 999px; }
+:root[data-theme="h"] .pick-card .slide-label { color: #1A0E3A; }
+:root[data-theme="h"] .section-title::after { content: ' ✦'; color: #FFE36E; }
+:root[data-theme="h"] .dots button.on { background: linear-gradient(90deg, #FF8FC8, #6FD3FF); }
+:root[data-theme="h"] .next-bar { background: linear-gradient(90deg, #FF8FC8, #B08CFF); }
+:root[data-theme="h"] .next-bar .btn.primary { background: #1A0E3A; color: #fff; }
+:root[data-theme="h"] .nb-memo { background: rgba(255,255,255,.4); color: #1A0E3A; }
+:root[data-theme="h"] .new-badge { border-radius: 999px; }
+:root[data-theme="h"] .score-graph .ln { stroke: #FF8FC8; }
+:root[data-theme="h"] .year-card { background: linear-gradient(135deg, #3B2380, #1E1548 70%); }
+:root[data-theme="h"] .kpi .k-sub, :root[data-theme="h"] .row .score, :root[data-theme="h"] .memo-top strong { color: #FFB3DA; }
+:root[data-theme="h"] .tj { color: #C9B8FF; }
+:root[data-theme="h"] .pick-card .tj, :root[data-theme="h"] .big-tj .tj { color: #6B2FE8; }
+@media (min-width: 900px) { :root[data-theme="h"] .tabs, :root[data-theme="h"] .view { border-radius: 22px; } :root[data-theme="h"] .tabs a.on { background: linear-gradient(90deg, #FF8FC8, #B08CFF); } }
+/* i 몽글 구름 */
+:root[data-theme="i"] .page-head h1 { font-size: 56px; line-height: .8; }
+:root[data-theme="i"] .section-title { font-size: 32px; line-height: .8; }
+:root[data-theme="i"] .kpi .k-val { font-size: 40px; line-height: .85; }
+:root[data-theme="i"] .row .tj, :root[data-theme="i"] .row .score, :root[data-theme="i"] .memo-top strong, :root[data-theme="i"] .next-bar .nb-tj { font-size: 28px; line-height: .9; }
+:root[data-theme="i"] .pick-card .tj { font-size: 48px; line-height: .9; } :root[data-theme="i"] .big-tj .tj { font-size: 52px; line-height: .9; }
+:root[data-theme="i"] .card, :root[data-theme="i"] .ns-item, :root[data-theme="i"] .next-bar, :root[data-theme="i"] .search, :root[data-theme="i"] .seg { border: 2.5px solid #4A3B34; border-radius: 26px 22px 28px 24px; }
+:root[data-theme="i"] .btn:not(.ghost), :root[data-theme="i"] .chip { border: 2px solid #4A3B34; border-radius: 20px 16px 22px 18px; }
+:root[data-theme="i"] .btn:not(.ghost):not(.primary) { background: #fff; }
+:root[data-theme="i"] .btn.primary { box-shadow: 2px 3px 0 #4A3B34; }
+:root[data-theme="i"] .pick-card, :root[data-theme="i"] .song-top { border: 2.5px solid #4A3B34; border-radius: 34px 28px 36px 30px / 30px 36px 28px 34px; box-shadow: 4px 5px 0 #4A3B34; }
+:root[data-theme="i"] .pick-card .deco, :root[data-theme="i"] .song-top .deco { display: block; position: absolute; z-index: 0; right: -10px; top: 14px; width: 150px; height: 70px; background: radial-gradient(circle at 30% 60%, #D9EEFF 0 26px, transparent 27px), radial-gradient(circle at 55% 40%, #D9EEFF 0 32px, transparent 33px), radial-gradient(circle at 78% 62%, #D9EEFF 0 24px, transparent 25px); }
+:root[data-theme="i"] .pick-card .cover, :root[data-theme="i"] .song-top .cover, :root[data-theme="i"] .ns-item .cover, :root[data-theme="i"] .row .cover { border: 2px solid #4A3B34; border-radius: 26px 20px 28px 22px; }
+:root[data-theme="i"] .row .cover { border-radius: 14px 11px 15px 12px; }
+:root[data-theme="i"] .pick-card h2, :root[data-theme="i"] .song-top h1 { font-family: var(--font-body); font-weight: 400; }
+:root[data-theme="i"] .pick-card .tj, :root[data-theme="i"] .big-tj { background: #FFF1A8; border: 2.5px solid #4A3B34; border-radius: 16px; }
+:root[data-theme="i"] .pick-card .slide-label { font-family: var(--font-head); font-size: 24px; line-height: 1; color: #4A3B34; }
+:root[data-theme="i"] .ns-item:nth-child(3n+1) { background: #FFE3EC; } :root[data-theme="i"] .ns-item:nth-child(3n+2) { background: #FFF6C9; } :root[data-theme="i"] .ns-item:nth-child(3n+3) { background: #DDF5E6; }
+:root[data-theme="i"] .ns-item:nth-child(odd) { transform: rotate(-1.5deg); } :root[data-theme="i"] .ns-item:nth-child(even) { transform: rotate(1.5deg); }
+:root[data-theme="i"] .new-badge { border: 2px solid #4A3B34; border-radius: 999px; }
+:root[data-theme="i"] .kpi:nth-child(1) { background: #FFE3EC; } :root[data-theme="i"] .kpi:nth-child(2) { background: #FFF6C9; } :root[data-theme="i"] .kpi:nth-child(3) { background: #DDF5E6; }
+:root[data-theme="i"] .kpi .k-sub { color: #4A3B34; }
+:root[data-theme="i"] .year-card { background: #FFE3EC; }
+:root[data-theme="i"] .yc-grid div { background: rgba(255,255,255,.7); }
+:root[data-theme="i"] .score-graph .ln { stroke: #FF7FA2; }
+:root[data-theme="i"] .next-bar .btn.primary { background: #FFA6BE; color: #4A3B34; }
+:root[data-theme="i"] .btn.google { background: #fff; }
+:root[data-theme="i"] .fb { background: #DDF5E6; color: #4A3B34; } :root[data-theme="i"] .fb.bad { background: #FFE3EC; color: #4A3B34; }
+@media (max-width: 899px) { :root[data-theme="i"] .tabs { border: 2.5px solid #4A3B34; border-radius: 26px; box-shadow: none; } :root[data-theme="i"] .tabs a.on { border: 2px solid #4A3B34; } }
+@media (min-width: 900px) { :root[data-theme="i"] .tabs, :root[data-theme="i"] .view { border: 2.5px solid #4A3B34; border-radius: 26px; } :root[data-theme="i"] .tabs a.on { border: 2px solid #4A3B34; } }

@@ -17,14 +17,14 @@
 <script>
 /* 디자인(노래방 화면 a / 레코드 가게 b / 노래 일지 c)을 화면이 그려지기 전에 정해요 */
 (function () {
-  var t = 'b'; try { var v = JSON.parse(localStorage.getItem('otr:design:v1')); if (/^[a-g]$/.test(v)) t = v; } catch (e) {}
+  var t = 'b'; try { var v = JSON.parse(localStorage.getItem('otr:design:v1')); if (/^[a-i]$/.test(v)) t = v; } catch (e) {}
   document.documentElement.setAttribute('data-theme', t);
-  var F = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;800', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800' };
+  var F = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;800', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800', h: 'Orbit&family=Nanum+Gothic:wght@400;700;800', i: 'Dongle:wght@400;700&family=Gowun+Dodum' };
   var l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'themeFont'; l.href = 'https://fonts.googleapis.com/css2?family=' + F[t] + '&display=swap'; document.head.appendChild(l);
-  var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5' }[t];
+  var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5', h: '#120B2E', i: '#E6F2FF' }[t];
 })();
 </script>
-<link rel="stylesheet" href="/app.css?v=0.54.0">
+<link rel="stylesheet" href="/app.css?v=0.55.0">
 </head>
 <body>
 <div class="app">
@@ -45,7 +45,7 @@
 <dialog id="sungDialog" class="sheet" aria-labelledby="sungTitle"></dialog>
 <dialog id="sheet" class="sheet"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/app.js?v=0.54.0" defer></script>
+<script src="/app.js?v=0.55.0" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

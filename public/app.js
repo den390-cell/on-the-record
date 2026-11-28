@@ -1113,6 +1113,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.55.0', '2026-11-28', ['디자인 2개를 더 넣었어요: ‘은하 콘서트’(밤하늘·반짝이는 별·무대 조명), ‘몽글 구름’(파스텔·손그림 테두리·몽글몽글 구름). 설정 → 디자인에서 9개 중에 골라요.']],
     ['v0.54.0', '2026-11-28', ['화면 디자인을 새로 바꿨어요. 기본은 ‘레코드 가게’(밝은 바탕, 앨범 재킷과 LP판)예요.', '설정 → 디자인에서 ‘노래방 화면’, ‘노래 일지’로 바꿀 수 있어요. 화면 틀은 같고 색·글씨체·꾸밈만 바뀌어요.', '디자인 4개를 더 넣었어요: 심야 운행(검붉은색·금색, 깎인 모서리), 카세트테이프, 콘서트 티켓, 악보.', '아래 메뉴가 떠 있는 막대 모양이 되고, 신곡·통계·결산 카드가 더 알록달록해졌어요.']],
     ['v0.53.0', '2026-11-27', ['메인 카드를 옆으로 넘기면 맞춤 뽑기가 나와요. 내가 편하게 부른 곡 중에서 골라요.', '최근에 뽑은 곡은 다시 안 나와요.', '넣은 지 2주 안 된 곡에 NEW 표시가 붙고 메인에 모여요.', '기록 탭이 메모 탭으로, 일기장이 일지로 바뀌었어요. 곡을 열면 내가 남긴 메모가 보이고, 다음에 부를 곡에 메모가 있으면 알려 줘요.', '불렀어요에 “오늘 어땠나요?” 고르기가 생기고, 남기면 지난 점수와 비교해 알려 줘요.', '통계에 점수 그래프와 올해 결산 카드가 생겼어요.']],
     ['v0.52.0', '2026-11-27', ['처음 열면 뜨는 공지 창이 돌아왔어요. 관리자가 곡 관리에서 내용과 표시 여부를 정해요.', '곡을 추가하면 30초 안에 앱에 반영돼요.']],
@@ -1153,9 +1154,9 @@
     const tabbar = hsl2rgb(dh, S(ds, 0.45), 0.065), outer = hsl2rgb(dh, S(ds, 0.4), 0.04), line = hsl2rgb(dh, S(ds, 0.3), 0.2), next = hsl2rgb(ah, Math.min(as, 0.5), 0.17);
     return { accent: hex(...accent), onAccent: lum(accent) > 0.35 ? '#0B0B0D' : '#FFFFFF', bg: hex(...bg), card: hex(...card), card2: hex(...card2), segOn: hex(...segOn), tabbar: hex(...tabbar), outer: hex(...outer), line: hex(...line), next: hex(...next), nextText: hex(...hsl2rgb(ah, 0.3, 0.82)) };
   }
-  const DESIGNS = [['b', '레코드 가게'], ['a', '노래방 화면'], ['c', '노래 일지'], ['d', '심야 운행'], ['e', '카세트테이프'], ['f', '콘서트 티켓'], ['g', '악보']];
-  const THEME_BG = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5' };
-  const THEME_FONT = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;800', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800' };
+  const DESIGNS = [['b', '레코드 가게'], ['a', '노래방 화면'], ['c', '노래 일지'], ['d', '심야 운행'], ['e', '카세트테이프'], ['f', '콘서트 티켓'], ['g', '악보'], ['h', '은하 콘서트'], ['i', '몽글 구름']];
+  const THEME_BG = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5', h: '#120B2E', i: '#E6F2FF' };
+  const THEME_FONT = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;800', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800', h: 'Orbit&family=Nanum+Gothic:wght@400;700;800', i: 'Dongle:wght@400;700&family=Gowun+Dodum' };
   function applyDesign() {
     let t = read(KEY.design, 'b'); if (!THEME_BG[t]) t = 'b';
     document.documentElement.dataset.theme = t;
@@ -1223,7 +1224,9 @@
       d: { bg: '#0B0A0A', html: '<i style="height:44px;background:linear-gradient(100deg,#141010 55%,#B3202A 55% 70%,#141010 70%);box-shadow:inset 0 0 0 1px #4A3A2C;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)"></i><i style="height:7px;width:70%;background:#D4A64A;border-radius:0"></i><i style="height:12px;width:50%;background:#B3202A;border-radius:0"></i>' },
       e: { bg: '#16282B', html: '<i style="height:44px;background:linear-gradient(180deg,#F3EDE2 0 30%,#F25C3B 30% 45%,#FFC64A 45% 60%,#3FA7A0 60% 75%,#F3EDE2 75%);border-radius:8px"></i><i style="height:7px;width:70%;background:#FFC64A"></i><i style="height:12px;width:50%;background:#FF7A30"></i>' },
       f: { bg: '#E9ECF5', html: '<i style="height:44px;background:#BFEFDD;border-radius:8px;border-right:10px dotted #fff"></i><i style="height:7px;width:70%;background:#1B1F3B"></i><i style="height:12px;width:50%;background:#FF3B5C"></i>' },
-      g: { bg: '#F7F7F5', html: '<i style="height:44px;background:repeating-linear-gradient(180deg,#fff 0 6px,#CFCFCF 6px 7px);box-shadow:inset 0 0 0 1px #DADADA;border-radius:2px"></i><i style="height:7px;width:70%;background:#111"></i><i style="height:12px;width:50%;background:#D7263D"></i>' }
+      g: { bg: '#F7F7F5', html: '<i style="height:44px;background:repeating-linear-gradient(180deg,#fff 0 6px,#CFCFCF 6px 7px);box-shadow:inset 0 0 0 1px #DADADA;border-radius:2px"></i><i style="height:7px;width:70%;background:#111"></i><i style="height:12px;width:50%;background:#D7263D"></i>' },
+      h: { bg: '#120B2E', html: '<i style="height:44px;background:linear-gradient(160deg,#FF8FC8,#B08CFF 52%,#6FD3FF);border-radius:12px;box-shadow:0 0 0 1.5px #fff"></i><i style="height:7px;width:70%;background:#FFE36E;border-radius:9px"></i><i style="height:12px;width:50%;background:linear-gradient(90deg,#FF8FC8,#B08CFF);border-radius:9px"></i>' },
+      i: { bg: '#E6F2FF', html: '<i style="height:44px;background:#fff;border:2px solid #4A3B34;border-radius:14px 11px 15px 12px;box-shadow:2px 2px 0 #4A3B34"></i><i style="height:7px;width:70%;background:#FFF1A8;border:1.5px solid #4A3B34"></i><i style="height:12px;width:50%;background:#FFA6BE;border:1.5px solid #4A3B34;border-radius:9px"></i>' }
     };
     const swatches = [['배경', '--bg'], ['카드', '--card'], ['버튼', '--accent'], ['보조', '--card2'], ['글씨', '--text']];
     const profile = auth.user ? `
