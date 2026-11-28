@@ -830,3 +830,34 @@ body { font-family: var(--font-body); }
 .design-picks { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 
 .pick-card .cover, .song-top .cover { box-shadow: none; }
+
+/* d 원정 기록부 — 더 진하게: 금색 이중 테두리, 모서리 꺾쇠, 붉은 사선 띠, 거친 질감 */
+:root[data-theme="d"] { --bg: #070606; --card: #120F0E; --text: #F1E7D4; --num: #E0B354; }
+:root[data-theme="d"] body { background:
+  repeating-radial-gradient(circle at 30% 20%, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+  radial-gradient(80% 35% at 100% 0, rgba(179,32,42,.28), transparent 70%),
+  repeating-linear-gradient(135deg, transparent 0 22px, rgba(255,255,255,.02) 22px 23px), #070606 fixed; }
+:root[data-theme="d"] .page-head h1 { font-size: 40px; text-shadow: 3px 3px 0 #B3202A; }
+:root[data-theme="d"] .page-head { padding-bottom: 10px; border-bottom: 1px solid #4A3A2C; box-shadow: 0 1px 0 #0B0A0A, 0 2px 0 rgba(224,179,84,.35); }
+:root[data-theme="d"] .card {
+  background:
+    linear-gradient(#E0B354, #E0B354) left 8px top 8px / 16px 2px no-repeat, linear-gradient(#E0B354, #E0B354) left 8px top 8px / 2px 16px no-repeat,
+    linear-gradient(#E0B354, #E0B354) right 8px bottom 8px / 16px 2px no-repeat, linear-gradient(#E0B354, #E0B354) right 8px bottom 8px / 2px 16px no-repeat,
+    linear-gradient(180deg, #171211, #0F0C0B);
+  box-shadow: inset 0 0 0 1px #3A2C24, inset 0 2px 0 rgba(224,179,84,.25);
+}
+:root[data-theme="d"] .pick-card, :root[data-theme="d"] .song-top { background: linear-gradient(180deg, #1A1312, #0D0A09); box-shadow: inset 0 0 0 1px #E0B354, inset 0 0 0 5px #0D0A09, inset 0 0 0 6px #5A4630; }
+:root[data-theme="d"] .pick-card .slide-label { background: #B3202A; color: #fff; padding: 3px 14px 3px 10px; transform: skewX(-14deg); letter-spacing: 3px; font-weight: 800; top: 18px; left: 18px; }
+:root[data-theme="d"] .pick-card h2, :root[data-theme="d"] .song-top h1 { font-size: 32px; letter-spacing: -.5px; text-shadow: 2px 2px 0 #000; border-bottom: 0; padding-bottom: 8px; background: linear-gradient(90deg, #E0B354, #E0B354 70%, transparent) left bottom / 100% 2px no-repeat; }
+:root[data-theme="d"] .pick-card .tj, :root[data-theme="d"] .big-tj .tj { text-shadow: 0 0 14px rgba(224,179,84,.35); }
+:root[data-theme="d"] .btn.primary { box-shadow: inset 0 0 0 1px rgba(255,214,140,.55), 0 3px 0 #5E0F14; letter-spacing: 2px; }
+:root[data-theme="d"] .section-title { font-size: 21px; padding: 2px 16px 2px 22px; background:
+  linear-gradient(45deg, transparent 30%, #fff 30% 70%, transparent 70%) 6px center / 9px 9px no-repeat,
+  linear-gradient(100deg, #B3202A 0 88%, transparent 88%); color: #fff; }
+:root[data-theme="d"] .new-badge { background: transparent; color: #E0453F; box-shadow: inset 0 0 0 2px #E0453F; font-weight: 800; }
+:root[data-theme="d"] .chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(255,214,140,.5); }
+:root[data-theme="d"] .row .score { color: #E0B354; }
+:root[data-theme="d"] .next-bar { background: linear-gradient(90deg, #1A1312, #0D0A09); box-shadow: inset 0 0 0 1px #5A4630; }
+:root[data-theme="d"] .tabs a.on { box-shadow: inset 0 -2px 0 #E0B354; }
+:root[data-theme="d"] .pick-swipe { border-radius: 0; }
+:root[data-theme="d"] .section-title { display: inline-block; width: fit-content; flex: none; padding-right: 26px; }

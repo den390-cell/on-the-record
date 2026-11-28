@@ -812,11 +812,11 @@
             </div>
           </section>
           <section class="card">
-            <p class="section-title" style="display:flex;justify-content:space-between">내 숙련도<span class="muted" style="font-weight:500;font-size:13px">나만 보이는 값이에요</span></p>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px"><p class="section-title" style="margin:0">내 숙련도</p><span class="muted" style="font-weight:500;font-size:13px">나만 보이는 값이에요</span></div>
             <div class="chips">${SKILLS.map((v) => `<button type="button" class="chip" aria-pressed="${mySkill(id) === v}" data-skill="${esc(v)}">${v}</button>`).join('')}</div>
           </section>
           <section class="card">
-            <p class="section-title" style="display:flex;justify-content:space-between">내 메모<span class="muted" style="font-weight:500;font-size:13px">${sung.length ? `${sung.length}번 부름${scores.length ? ` · 최고 ${Math.max(...scores)}점` : ''}` : '아직 안 불러 봤어요'}</span></p>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px"><p class="section-title" style="margin:0">내 메모</p><span class="muted" style="font-weight:500;font-size:13px">${sung.length ? `${sung.length}번 부름${scores.length ? ` · 최고 ${Math.max(...scores)}점` : ''}` : '아직 안 불러 봤어요'}</span></div>
             ${(() => { const ms = songMemos(id); return ms.length ? `<div class="memo-list">${memoListHTML(ms)}</div>` : '<p class="muted" style="margin:0;font-size:14px">‘불렀어요’를 누르고 점수나 메모를 남기면 여기에 모여요. 다음에 이 곡을 부를 때 다시 보여 드려요.</p>'; })()}
           </section>
           <div class="song-actions">
