@@ -715,7 +715,7 @@ body { font-family: var(--font-body); }
 :root[data-theme="b"] .nb-memo { background: rgba(255,255,255,.14); color: #fff; }
 
 /* ======================================================================
-   v0.54.0 디자인 4개 더 — d 원정 기록부 / e 카세트테이프 / f 콘서트 티켓 / g 악보
+   v0.54.0 디자인 4개 더 — d 심야 운행 / e 카세트테이프 / f 콘서트 티켓 / g 악보
    ====================================================================== */
 :root[data-theme="d"] {
   --bg: #0B0A0A; --outer: #050404; --card: #171313; --card2: #241D1B; --seg-on: #B3202A; --line: #3A2C24;
@@ -756,7 +756,7 @@ body { font-family: var(--font-body); }
   --next-fg: #FFFFFF; --num-next: #FFFFFF; --badge-bg: #D7263D; --badge-fg: #fff; --tab-on-bg: #111111; --tab-on-fg: #fff; --hover: #F4F4F2;
 }
 
-/* d 원정 기록부: 깎인 모서리, 붉은 사선, 금색 밑줄 */
+/* d 심야 운행: 깎인 모서리, 붉은 사선, 금색 밑줄 */
 :root[data-theme="d"] body { background: radial-gradient(90% 40% at 100% 0, rgba(179,32,42,.2), transparent 70%), repeating-linear-gradient(135deg, transparent 0 22px, rgba(255,255,255,.018) 22px 23px), #0B0A0A fixed; }
 :root[data-theme="d"] .card, :root[data-theme="d"] .btn, :root[data-theme="d"] .chip, :root[data-theme="d"] .search, :root[data-theme="d"] .cover, :root[data-theme="d"] .ns-item, :root[data-theme="d"] .seg, :root[data-theme="d"] .seg .on, :root[data-theme="d"] .next-bar, :root[data-theme="d"] .tabs a, :root[data-theme="d"] .page-head .sub { border-radius: 0; }
 :root[data-theme="d"] .card, :root[data-theme="d"] .ns-item { clip-path: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
@@ -831,7 +831,7 @@ body { font-family: var(--font-body); }
 
 .pick-card .cover, .song-top .cover { box-shadow: none; }
 
-/* d 원정 기록부 — 더 진하게: 금색 이중 테두리, 모서리 꺾쇠, 붉은 사선 띠, 거친 질감 */
+/* d 심야 운행 — 더 진하게: 금색 이중 테두리, 모서리 꺾쇠, 붉은 사선 띠, 거친 질감 */
 :root[data-theme="d"] { --bg: #070606; --card: #120F0E; --text: #F1E7D4; --num: #E0B354; }
 :root[data-theme="d"] body { background:
   repeating-radial-gradient(circle at 30% 20%, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
