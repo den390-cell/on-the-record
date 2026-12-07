@@ -29,6 +29,14 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 책갈피 아이콘: 덮인 책. 꽂으면 책이 칠해지고 리본이 아래로 내려와요. 색은 글자색(currentColor)을 따라가서 디자인 9개 모두에 맞아요.
+  // 선 아이콘 (책갈피 아이콘과 같은 굵기·색). 이모지 대신 써요
+  const ICONS = {
+    memo: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/>',
+    disc: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'
+  };
+  const ico = (name, cls = '') => `<svg class="ln-ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
   const bmIcon = (on) => `<svg class="bm-ico${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="bm-body" d="M5 19.5V5a3 3 0 0 1 3-3h11v15H7.5A2.5 2.5 0 0 0 5 19.5z"/><path d="M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5"/><path class="bm-rib" d="M12 ${on ? 17 : 2}v${on ? 7 : 8}l2-1.6 2 1.6V${on ? 17 : 2}"/></svg>`;
   const pad = (n) => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -467,7 +475,7 @@
       </button>
       <span class="nb-tj">TJ ${esc(tjOf(s))}</span>
       <span class="nb-key">${esc(keyText(s.id))}</span>
-      ${songMemos(s.id).some((o) => o.x.memo || o.x.feedback) ? `<button type="button" class="nb-memo" data-memo="${esc(s.id)}" aria-label="메모 있어요">📝<span class="t"> 메모 있어요</span></button>` : ''}
+      ${songMemos(s.id).some((o) => o.x.memo || o.x.feedback) ? `<button type="button" class="nb-memo" data-memo="${esc(s.id)}" aria-label="메모 있어요">${ico('memo')}<span class="t"> 메모 있어요</span></button>` : ''}
       <button type="button" class="btn primary pill small" data-sung="${esc(s.id)}">불렀어요</button>
       <button type="button" class="nb-skip" data-unqueue="${esc(s.id)}" aria-label="대기에서 빼기">✕</button>`;
   }
@@ -511,12 +519,12 @@
   function showFeedback(s, score, before, times) {
     const best = before.length ? Math.max(...before) : null, last = before.length ? before[0] : null;
     let big = '', small = '';
-    if (score != null && best != null && score > best) { big = `🏆 최고 점수 경신! ${score}점`; small = `지금까지 최고는 ${best}점이었어요`; }
-    else if (score != null && last != null && score > last) { big = `📈 지난번보다 +${score - last}점`; small = `지난번 ${last}점 → 오늘 ${score}점`; }
-    else if (score != null && last != null && score < last) { big = `💪 지난번보다 ${score - last}점`; small = '메모를 보고 다음에 다시 도전해 봐요'; }
-    else if (score != null && last != null) { big = `🎯 지난번과 같은 ${score}점`; small = '안정적이에요'; }
-    else if (times === 1) { big = '🎉 이 곡 첫 기록이에요'; small = score != null ? `첫 점수 ${score}점` : '다음엔 점수도 남겨 보세요'; }
-    else { big = `🎤 이 곡 ${times}번째`; small = '일지에 남겼어요'; }
+    if (score != null && best != null && score > best) { big = `최고 점수 ${score}점`; small = `지금까지 최고는 ${best}점이었어요`; }
+    else if (score != null && last != null && score > last) { big = `지난번보다 +${score - last}점`; small = `지난번 ${last}점 → 오늘 ${score}점`; }
+    else if (score != null && last != null && score < last) { big = `지난번보다 ${score - last}점`; small = '메모를 보고 다음에 다시 도전해 봐요'; }
+    else if (score != null && last != null) { big = `지난번과 같은 ${score}점`; small = '안정적이에요'; }
+    else if (times === 1) { big = '이 곡 첫 기록이에요'; small = score != null ? `첫 점수 ${score}점` : '다음엔 점수도 남겨 보세요'; }
+    else { big = `이 곡 ${times}번째`; small = '일지에 남겼어요'; }
     if (times > 1 && !small.includes('번째')) small += ` · ${times}번째로 불렀어요`;
     const el = document.createElement('div'); el.className = 'fb-card'; el.setAttribute('role', 'status');
     el.innerHTML = `<strong>${esc(big)}</strong><span>${esc(small)}</span><span class="fb-song">${esc(s.title)}</span>`;
@@ -554,7 +562,7 @@
     if (missionFits(m.current, s)) {
       cloud.mission(s.id, m.current.type);
       m.done = (m.done || 0) + 1; m.current = makeMission(); write(KEY.missions, m);
-      setTimeout(() => toast(`미션 성공! 지금까지 ${m.done}번`), 900);
+      setTimeout(() => toast(`미션 성공 · 지금까지 ${m.done}번`), 900);
     }
   }
 
@@ -576,14 +584,14 @@
   function tierOf(m) {
     let best = -1;
     Object.entries(TIER_STEPS).forEach(([k, steps]) => steps.forEach((v, i) => { if ((m[k] || 0) >= v && i > best) best = i; }));
-    return best < 0 ? '🌱 새싹 티어' : TIER_NAMES[best] + ' 티어';
+    return best < 0 ? '새싹 티어' : TIER_NAMES[best] + ' 티어';
   }
 
   // ---------- 신곡 (곡 관리에서 넣은 뒤 2주 동안) ----------
   // 예전 곡을 한꺼번에 옮긴 시각(2026-11-27) 이전에 들어온 곡은 신곡이 아니에요.
   const NEW_SINCE = '2026-11-27T16:00:00Z', NEW_DAYS = 14;
   const isNew = (s) => !!(s && s.created && Date.parse(s.created) > Date.parse(NEW_SINCE) && Date.now() - Date.parse(s.created) < NEW_DAYS * 864e5);
-  const newBadge = (s) => isNew(s) ? '<span class="new-badge">NEW</span>' : '';
+  const newBadge = (s) => isNew(s) ? '<span class="new-badge">신곡</span>' : '';
   const newSongs = () => SONGS.filter(isNew).sort((a, b) => String(b.created).localeCompare(String(a.created)));
 
   // ---------- 곡마다 남긴 메모 ----------
@@ -606,7 +614,7 @@
   function openMemoSheet(id) {
     const s = BY_ID.get(id); if (!s) return;
     const dlg = $('#sheet');
-    dlg.innerHTML = `<form method="dialog"><h2>📝 지난 메모 · ${esc(s.title)}</h2><span class="muted" style="font-size:14px;margin-top:-8px">TJ ${esc(tjOf(s))} · ${esc(keyText(s.id))}${mySkill(id) ? ' · ' + esc(mySkill(id)) : ''}</span><div class="memo-list">${memoListHTML(songMemos(id), 5)}</div><div class="s-actions"><button class="btn primary" value="ok">확인</button></div></form>`;
+    dlg.innerHTML = `<form method="dialog"><h2>지난 메모 · ${esc(s.title)}</h2><span class="muted" style="font-size:14px;margin-top:-8px">TJ ${esc(tjOf(s))} · ${esc(keyText(s.id))}${mySkill(id) ? ' · ' + esc(mySkill(id)) : ''}</span><div class="memo-list">${memoListHTML(songMemos(id), 5)}</div><div class="s-actions"><button class="btn primary" value="ok">확인</button></div></form>`;
     dlg.onclose = null; dlg.returnValue = ''; dlg.showModal();
   }
 
@@ -651,7 +659,7 @@
     mode = Number(mode) || 0; // 0 한 곡 뽑기, 1 맞춤 뽑기, 2 안 불러 본 곡
     const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
     const base = mode === 1 ? fitPool().pool : mode === 2 ? unsungPool().pool : pickPool(set);
-    if (!base.length) { toast(mode === 1 ? '아직 맞춤 곡이 없어요. 숙련도나 키를 남겨 보세요' : mode === 2 ? '담아 둔 곡을 모두 불러 봤어요! 책갈피를 더 모아 보세요' : '조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
+    if (!base.length) { toast(mode === 1 ? '아직 맞춤 곡이 없어요. 숙련도나 키를 남겨 보세요' : mode === 2 ? '담아 둔 곡을 모두 불러 봤어요. 책갈피를 더 모아 보세요' : '조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
     const pool = freshOnly(base, set.noRepeat !== false);
     const prev = [lastPick, lastFit, lastUnsung][mode];
     let s = pool[Math.floor(Math.random() * pool.length)];
@@ -678,7 +686,7 @@
         <span class="artist">${esc(s.artist)}</span>
         <span class="tj"><small>TJ</small>${esc(tjOf(s))}</span>
         <span class="tags">${esc([s.genre.join(' · '), mySkill(s.id), keyText(s.id)].filter(Boolean).join('  ·  '))}</span>
-        ${memo ? `<button type="button" class="memo-peek" data-memo="${esc(s.id)}"><b>📝 메모가 있어요</b><span>${esc(memo.x.memo || memo.x.feedback)}</span></button>` : ''}
+        ${memo ? `<button type="button" class="memo-peek" data-memo="${esc(s.id)}"><b>${ico('memo')} 메모가 있어요</b><span>${esc(memo.x.memo || memo.x.feedback)}</span></button>` : ''}
         <div class="pick-actions">
           <button type="button" class="btn primary wide" data-act="${again}">다시 뽑기</button>
           <button type="button" class="btn" data-queue="${esc(s.id)}">다음에 부를 곡</button>
@@ -701,7 +709,7 @@
     const slide1 = s1 ? result(s1, 1, 'pick-fit') : `
       <section class="card pick-card" data-slide="1"><span class="deco" aria-hidden="true"></span>
         <span class="slide-label">맞춤 뽑기</span>
-        <span class="cover fit-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">🎤</span>
+        <span class="cover fit-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">${ico('mic', 'big')}</span>
         <h2>내 목소리에 맞는 곡</h2>
         <span class="artist">내가 편하게 부른 곡 ${fit.pool.length.toLocaleString()}곡 중에서 골라요</span>
         <div class="fit-why"><span>숙련도 가능·도전가능 <b>${fit.why.skill}</b></span><span>키 저장 <b>${fit.why.key}</b></span><span>85점 이상 <b>${fit.why.score}</b></span></div>
@@ -711,7 +719,7 @@
     const slide2 = s2 ? result(s2, 2, 'pick-unsung') : `
       <section class="card pick-card" data-slide="2"><span class="deco" aria-hidden="true"></span>
         <span class="slide-label">안 불러 본 곡</span>
-        <span class="cover unsung-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">💿</span>
+        <span class="cover unsung-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">${ico('disc', 'big')}</span>
         <h2>담아만 두고 아직 안 부른 곡</h2>
         <span class="artist">책갈피·플레이리스트에 담은 곡 중 한 번도 안 부른 ${un.pool.length.toLocaleString()}곡에서 골라요</span>
         <div class="fit-why"><span>책갈피 <b>${un.fav}</b></span><span>플레이리스트 <b>${un.pl}</b></span></div>
@@ -726,7 +734,7 @@
     const ns = newSongs();
     const newStrip = ns.length ? `
       <section class="card new-strip" aria-label="신곡">
-        <div class="ns-head"><span class="section-title" style="margin:0">신곡 <span class="new-badge">NEW</span></span><span class="muted" style="font-size:13px">넣은 지 2주 안 된 곡 ${ns.length}곡</span></div>
+        <div class="ns-head"><span class="section-title" style="margin:0">신곡</span><span class="muted" style="font-size:13px">넣은 지 2주 안 된 곡 ${ns.length}곡</span></div>
         <div class="ns-row">${ns.slice(0, 12).map((x) => `<a href="#/song/${esc(x.id)}" class="ns-item">${coverHTML(x)}<span class="t">${esc(x.title)}</span><span class="a">${esc(x.artist)}</span></a>`).join('')}</div>
       </section>` : '';
     return `
@@ -739,7 +747,7 @@
             <div class="chips">${chip(!set.genres.length, 'data-pg=""', '전체')}${allGenres().map((g) => chip(set.genres.includes(g), `data-pg="${esc(g)}"`, g)).join('')}</div>
             <span class="label">내 숙련도</span>
             <div class="chips">${chip(!set.skills.length, 'data-ps=""', '전체')}${SKILLS.map((k) => chip(set.skills.includes(k), `data-ps="${esc(k)}"`, k)).join('')}</div>
-            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '책갈피 곡만', bmIcon(!!set.favOnly))}${chip(set.noRepeat !== false, 'data-pr="1"', '🔁 최근 뽑은 곡 빼기')}</div>
+            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '책갈피 곡만', bmIcon(!!set.favOnly))}${chip(set.noRepeat !== false, 'data-pr="1"', '최근 뽑은 곡 빼기', ico('repeat'))}</div>
           </section>
           <section class="card mission" aria-label="랜덤 미션">
             <div class="m-text"><span>오늘의 미션 · 지금까지 ${m.done || 0}번 성공</span><strong>${esc(m.current.text)}</strong></div>
@@ -775,7 +783,7 @@
       <div class="page-head"><h1>앨범</h1><span class="sub">${SONGS.length.toLocaleString()}곡</span></div>
       <label class="sr-only" for="bookSearch">제목, 가수, 번호로 찾기</label>
       <input id="bookSearch" class="search" type="search" placeholder="제목, 가수, TJ 번호로 찾기" value="${esc(book.q)}" autocomplete="off" enterkeyhint="search">
-      <div class="chips scroll">${chip('', '전체')}${newSongs().length ? chip('NEW', `NEW 신곡 ${newSongs().length}`) : ''}${chip('★', '책갈피', bmIcon(book.genre === '★'))}${allGenres().map((g) => chip(g, g)).join('')}</div>
+      <div class="chips scroll">${chip('', '전체')}${newSongs().length ? chip('NEW', `신곡 ${newSongs().length}`) : ''}${chip('★', '책갈피', bmIcon(book.genre === '★'))}${allGenres().map((g) => chip(g, g)).join('')}</div>
       <div class="book-bar">
         <span class="count" id="bookCount">${list.length.toLocaleString()}곡</span>
         <label class="sr-only" for="bookSkill">내 숙련도</label>
@@ -978,7 +986,7 @@
           <section class="card"><p class="section-title">장르 그래프</p>${genres.length ? bars(genres) : '<p class="muted" style="margin:0">부른 곡이 생기면 그려져요</p>'}</section>
           <section class="card"><p class="section-title">자주 부른 가수</p>${artists.length ? bars(artists) : '<p class="muted" style="margin:0">부른 곡이 생기면 보여요</p>'}</section>
           <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">업적</span><span class="accent" style="font-weight:800;font-size:14px">${tierOf(m)} · ${ACHIEVEMENTS.filter((a) => m[a[2]] >= a[3]).length}개 달성</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">업적</span><span class="accent" style="font-weight:700;font-size:14px">${tierOf(m)} · ${ACHIEVEMENTS.filter((a) => m[a[2]] >= a[3]).length}개 달성</span></div>
             <div class="badges">${ACHIEVEMENTS.map(([, name, k, goal]) => { const ok = m[k] >= goal; return `<span class="badge${ok ? '' : ' locked'}">${esc(name)}<span class="b-goal">${ok ? '달성' : `${Math.min(m[k], goal)}/${goal}`}</span></span>`; }).join('')}</div>
           </section>
         </div>
@@ -1196,7 +1204,7 @@
   }
   const DESIGNS = [['b', '레코드 가게'], ['a', '노래방 화면'], ['c', '노래 일지'], ['d', '심야 운행'], ['e', '카세트테이프'], ['f', '콘서트 티켓'], ['g', '악보'], ['h', '은하 콘서트'], ['i', '몽글 구름']];
   const THEME_BG = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5', h: '#120B2E', i: '#E6F2FF' };
-  const THEME_FONT = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;800', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800', h: 'Orbit&family=Nanum+Gothic:wght@400;700;800', i: 'Dongle:wght@400;700&family=Gowun+Dodum' };
+  const THEME_FONT = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;700', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800', h: 'Orbit&family=Nanum+Gothic:wght@400;700;800', i: 'Dongle:wght@400;700&family=Gowun+Dodum' };
   function applyDesign() {
     let t = read(KEY.design, 'b'); if (!THEME_BG[t]) t = 'b';
     document.documentElement.dataset.theme = t;
@@ -1440,7 +1448,7 @@
       auth.sb.from('note_suggestions').insert({ user_id: auth.user.id, category: f.category.value, title: f.title.value.trim().slice(0, 100), body: f.body.value.trim().slice(0, 2000) }).then(({ error }) => {
         btn.disabled = false;
         if (error) { warn('sug send', error); toast('보내지 못했어요. 잠시 뒤 다시 해 주세요'); return; }
-        toast('건의를 보냈어요. 고마워요!'); sug.mine = null; render();
+        toast('건의를 보냈어요. 고마워요'); sug.mine = null; render();
       });
     }
   });
