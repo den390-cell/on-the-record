@@ -24,7 +24,7 @@
   var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5', h: '#120B2E', i: '#E6F2FF' }[t];
 })();
 </script>
-<link rel="stylesheet" href="/app.css?v=0.57.0">
+<link rel="stylesheet" href="/app.css?v=0.58.0">
 </head>
 <body>
 <div class="app">
@@ -45,7 +45,7 @@
 <dialog id="sungDialog" class="sheet" aria-labelledby="sungTitle"></dialog>
 <dialog id="sheet" class="sheet"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/app.js?v=0.57.0" defer></script>
+<script src="/app.js?v=0.58.0" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
