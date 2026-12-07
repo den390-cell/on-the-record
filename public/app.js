@@ -28,6 +28,8 @@
   // ---------- 작은 도구 ----------
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // 책갈피 아이콘: 덮인 책. 꽂으면 책이 칠해지고 리본이 아래로 내려와요. 색은 글자색(currentColor)을 따라가서 디자인 9개 모두에 맞아요.
+  const bmIcon = (on) => `<svg class="bm-ico${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="bm-body" d="M5 19.5V5a3 3 0 0 1 3-3h11v15H7.5A2.5 2.5 0 0 0 5 19.5z"/><path d="M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5"/><path class="bm-rib" d="M12 ${on ? 17 : 2}v${on ? 7 : 8}l2-1.6 2 1.6V${on ? 17 : 2}"/></svg>`;
   const pad = (n) => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const thisMonth = () => today().slice(0, 7);
@@ -665,7 +667,7 @@
     const pool = pickPool(set);
     const fit = fitPool();
     const m = missionState();
-    const chip = (on, attr, label) => `<button type="button" class="chip" aria-pressed="${on}" ${attr}>${esc(label)}</button>`;
+    const chip = (on, attr, label, ico = '') => `<button type="button" class="chip" aria-pressed="${on}" ${attr}>${ico}${esc(label)}</button>`;
     const result = (s, slide, again) => {
       const memo = songMemos(s.id).find((o) => o.x.memo || o.x.feedback);
       return `
@@ -714,7 +716,7 @@
         <span class="artist">책갈피·플레이리스트에 담은 곡 중 한 번도 안 부른 ${un.pool.length.toLocaleString()}곡에서 골라요</span>
         <div class="fit-why"><span>책갈피 <b>${un.fav}</b></span><span>플레이리스트 <b>${un.pl}</b></span></div>
         <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick-unsung" ${un.pool.length ? '' : 'disabled'}>안 불러 본 곡 뽑기</button></div>
-        ${un.pool.length ? '' : '<span class="swipe-hint">앨범에서 ☆을 눌러 책갈피를 모으면 여기 모여요</span>'}
+        ${un.pool.length ? '' : `<span class="swipe-hint">앨범에서 ${bmIcon(false)}을 눌러 책갈피를 모으면 여기 모여요</span>`}
       </section>`;
     const card = `
       <div class="pick-swipe-wrap">
@@ -737,7 +739,7 @@
             <div class="chips">${chip(!set.genres.length, 'data-pg=""', '전체')}${allGenres().map((g) => chip(set.genres.includes(g), `data-pg="${esc(g)}"`, g)).join('')}</div>
             <span class="label">내 숙련도</span>
             <div class="chips">${chip(!set.skills.length, 'data-ps=""', '전체')}${SKILLS.map((k) => chip(set.skills.includes(k), `data-ps="${esc(k)}"`, k)).join('')}</div>
-            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '★ 책갈피 곡만')}${chip(set.noRepeat !== false, 'data-pr="1"', '🔁 최근 뽑은 곡 빼기')}</div>
+            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '책갈피 곡만', bmIcon(!!set.favOnly))}${chip(set.noRepeat !== false, 'data-pr="1"', '🔁 최근 뽑은 곡 빼기')}</div>
           </section>
           <section class="card mission" aria-label="랜덤 미션">
             <div class="m-text"><span>오늘의 미션 · 지금까지 ${m.done || 0}번 성공</span><strong>${esc(m.current.text)}</strong></div>
@@ -763,17 +765,17 @@
         ${coverHTML(s)}
         <span class="meta"><span class="title">${esc(s.title)}${newBadge(s)}</span><span class="artist">${esc(s.artist)}</span><span class="genre">${esc(s.genre.join(' · '))}</span></span>
         <span class="tj">${esc(tjOf(s))}</span>
-        <button type="button" class="star" data-fav="${esc(s.id)}" aria-pressed="${f.has(s.id)}" aria-label="책갈피">${f.has(s.id) ? '★' : '☆'}</button>
+        <button type="button" class="star" data-fav="${esc(s.id)}" aria-pressed="${f.has(s.id)}" aria-label="책갈피">${bmIcon(f.has(s.id))}</button>
       </a>`).join('');
   }
   function viewBook() {
     const list = bookList();
-    const chip = (v, label) => `<button type="button" class="chip" aria-pressed="${book.genre === v}" data-bg="${esc(v)}">${esc(label)}</button>`;
+    const chip = (v, label, ico = '') => `<button type="button" class="chip" aria-pressed="${book.genre === v}" data-bg="${esc(v)}">${ico}${esc(label)}</button>`;
     return `
       <div class="page-head"><h1>앨범</h1><span class="sub">${SONGS.length.toLocaleString()}곡</span></div>
       <label class="sr-only" for="bookSearch">제목, 가수, 번호로 찾기</label>
       <input id="bookSearch" class="search" type="search" placeholder="제목, 가수, TJ 번호로 찾기" value="${esc(book.q)}" autocomplete="off" enterkeyhint="search">
-      <div class="chips scroll">${chip('', '전체')}${newSongs().length ? chip('NEW', `NEW 신곡 ${newSongs().length}`) : ''}${chip('★', '★ 책갈피')}${allGenres().map((g) => chip(g, g)).join('')}</div>
+      <div class="chips scroll">${chip('', '전체')}${newSongs().length ? chip('NEW', `NEW 신곡 ${newSongs().length}`) : ''}${chip('★', '책갈피', bmIcon(book.genre === '★'))}${allGenres().map((g) => chip(g, g)).join('')}</div>
       <div class="book-bar">
         <span class="count" id="bookCount">${list.length.toLocaleString()}곡</span>
         <label class="sr-only" for="bookSkill">내 숙련도</label>
@@ -842,7 +844,7 @@
           <div class="song-actions">
             <button type="button" class="btn primary wide" data-sung="${esc(id)}">불렀어요</button>
             <button type="button" class="btn" data-queue="${esc(id)}">다음에 부를 곡</button>
-            <button type="button" class="btn" data-fav="${esc(id)}" aria-pressed="${f}">${f ? '★ 책갈피됨' : '☆ 책갈피'}</button>
+            <button type="button" class="btn" data-fav="${esc(id)}" aria-pressed="${f}">${bmIcon(f)}${f ? '책갈피됨' : '책갈피'}</button>
             <button type="button" class="btn wide" style="height:44px;font-size:15px" data-pladd="${esc(id)}">+ 플레이리스트에 담기</button>
           </div>
           <section class="card">
@@ -898,7 +900,7 @@
         </div>` : `<p class="empty">${seg === 'diary' ? '아직 남긴 일지가 없어요. 곡을 부르고 ‘불렀어요’를 눌러 보세요.' : '아직 뽑은 곡이 없어요. 뽑기에서 한 곡 뽑아 보세요.'}</p>`;
     } else if (seg === 'bookmarks') {
       const list = [...favs()].map((id) => BY_ID.get(id)).filter(Boolean);
-      body = list.length ? `<div class="book-list"><div class="rows">${bookRows(list)}</div></div>` : '<p class="empty">책갈피한 곡이 없어요. 노래책에서 ☆를 눌러 보세요.</p>';
+      body = list.length ? `<div class="book-list"><div class="rows">${bookRows(list)}</div></div>` : `<p class="empty">책갈피한 곡이 없어요. 앨범에서 ${bmIcon(false)}을 눌러 보세요.</p>`;
     } else {
       body = viewPlaylists();
     }
@@ -1360,7 +1362,7 @@
     const t = ev.target.closest('button, a');
     if (!t) return;
     const d = t.dataset;
-    if (d.fav) { ev.preventDefault(); ev.stopPropagation(); const on = toggleFav(d.fav); if (route().tab === 'book') { t.setAttribute('aria-pressed', on); t.textContent = on ? '★' : '☆'; } else render(); return; }
+    if (d.fav) { ev.preventDefault(); ev.stopPropagation(); const on = toggleFav(d.fav); if (route().tab === 'book') { t.setAttribute('aria-pressed', on); t.innerHTML = bmIcon(on); } else render(); return; }
     if (d.sung) { ev.preventDefault(); openSung(d.sung); return; }
     if (d.queue) { ev.preventDefault(); addQueue(d.queue); return; }
     if (d.unqueue) { removeQueue(d.unqueue); toast('대기에서 뺐어요'); return; }

@@ -968,3 +968,11 @@ body { font-family: var(--font-body); }
 :root[data-theme="d"] .ch-row { border-radius: 0; }
 :root[data-theme="d"] .ch-row.top { background: linear-gradient(90deg, rgba(179,32,42,.35), transparent); }
 :root[data-theme="d"] .ch-row.top .ch-n { color: #E0B354; }
+
+/* v0.57.0 책갈피 아이콘: 별 → 책 */
+.bm-ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; flex-shrink: 0; }
+.star .bm-ico { width: 22px; height: 22px; }
+.chip .bm-ico, .btn .bm-ico { margin-right: 4px; }
+.bm-ico.on .bm-body { fill: currentColor; }
+.bm-ico.on .bm-rib { fill: currentColor; }
+.swipe-hint .bm-ico, .empty .bm-ico { width: 1.05em; height: 1.05em; }
