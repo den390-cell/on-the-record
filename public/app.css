@@ -974,3 +974,65 @@ body { font-family: var(--font-body); }
 .ln-ico.big { width: 64px; height: 64px; stroke-width: 1.4; opacity: .75; }
 .memo-peek b .ln-ico { margin-right: 2px; }
 :root[data-theme="b"] .new-badge { background: transparent; color: #C2306E; box-shadow: inset 0 0 0 1px currentColor; padding: 1px 5px; }
+
+/* v0.60.0 메인·곡 화면 줄이기: 메인은 카드 하나 + 조건 한 줄, 나머지는 접힌 줄 */
+.pick-one { display: flex; flex-direction: column; }
+.pick-one .pick-card { min-height: clamp(400px, calc(100dvh - 252px - env(safe-area-inset-bottom)), 592px); padding: 24px 20px 20px; }
+body.has-next .pick-one .pick-card { min-height: clamp(400px, calc(100dvh - 252px - var(--next-h) - env(safe-area-inset-bottom)), 592px); }
+.pick-ready h2 { margin-top: auto; font-size: 38px; }
+.pick-ready .pick-actions .btn { height: 56px; font-size: 18px; }
+.picked .cover { width: 176px; height: 176px; font-size: 72px; }
+.picked h2 { font-size: 30px; }
+.picked .tj { font-size: 48px; padding: 6px 16px; margin-top: 12px; }
+.picked .tj small { font-size: 15px; }
+.pick-more { color: var(--hero-fg); font-size: 15px; font-weight: 600; text-decoration: none; padding: 10px 0; }
+.picked .pick-actions { margin-top: auto; }
+.picked .pick-actions .btn { height: 56px; font-size: 17px; }
+.pick-cond { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 52px; margin-top: 8px; padding: 0 4px; border: 0; background: none; color: var(--text); font-size: 16px; font-weight: 600; text-align: left; }
+.pick-cond .what { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-cond .cnt { flex: none; }
+.pick-cond .go { flex: none; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 15px; font-weight: 400; }
+@media (max-height: 740px) and (max-width: 899px) {
+  .picked .cover { width: 120px; height: 120px; font-size: 48px; }
+  .picked .tj { font-size: 40px; }
+}
+
+.pick-opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 0; border: 0; background: none; color: var(--text); font-size: 17px; font-weight: 600; text-align: left; }
+.pick-opt small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.pick-opt i { flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--chev); }
+.pick-opt[aria-pressed="true"] i { box-shadow: inset 0 0 0 7px var(--text); }
+.pick-sheet .folds { border-top: 1px solid var(--line); }
+.pick-sheet .s-actions .primary { flex: 1; }
+.pick-sheet .s-actions .btn { height: 52px; }
+
+.card.folds { padding-top: 4px; padding-bottom: 4px; }
+.fold + *, .fold-btn + * { border-top: 1px solid var(--line); }
+.fold summary, .fold-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 0; border: 0; background: none; color: var(--text); font-size: 16px; text-align: left; cursor: pointer; list-style: none; }
+.fold-btn + .fold, .fold + .fold-btn, .fold-btn + .fold-btn { border-top: 1px solid var(--line); }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary b, .fold-btn b { flex: none; font-weight: 600; }
+.fold summary span, .fold-btn span { min-width: 0; margin-left: auto; color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold summary::after, .fold-btn.go::after { content: ''; flex: none; width: 7px; height: 7px; border: solid var(--chev); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg) translate(-2px, -2px); }
+.fold[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.fold-btn.go::after { transform: rotate(-45deg); }
+.fold > :not(summary) { padding-bottom: 16px; }
+@media (min-width: 900px) {
+  .pick-one { max-width: 720px; }
+  .pick-one .pick-card, body.has-next .pick-one .pick-card { min-height: 520px; padding: 32px; }
+  .picked .cover { width: 200px; height: 200px; }
+}
+:root[data-theme="b"] .pick-one .pick-card { border-radius: 26px; }
+:root[data-theme="b"] .pick-ready .deco { width: 360px; height: 360px; right: -96px; top: -34px; background: radial-gradient(circle, #F7F7F7 0 25px, #111 26px 58px, #242424 59px 61px, #111 62px 100px, #242424 101px 103px, #111 104px 146px, #242424 147px 149px, #111 150px); }
+:root[data-theme="b"] .picked .deco { width: 216px; height: 216px; right: -40px; top: 4px; }
+/* 뽑기 전 카드: 디자인마다 자기 꾸밈을 크게, 꾸밈이 없는 노래방 화면·노래 일지는 글씨를 가사처럼 가운데에 */
+:root[data-theme="a"] .pick-ready h2, :root[data-theme="c"] .pick-ready h2 { margin: auto; font-size: 44px; text-align: center; }
+:root[data-theme="a"] .pick-ready .pick-actions, :root[data-theme="c"] .pick-ready .pick-actions { margin-top: 0; }
+:root[data-theme="c"] .pick-ready { background: repeating-linear-gradient(180deg, transparent 0 43px, var(--line) 43px 44px), var(--card); }
+:root:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"], [data-theme="i"]) .pick-ready .deco { transform: scale(1.8); transform-origin: top right; }
+:root[data-theme="d"] .picked .pick-actions .btn:not(.primary) { background: #141010; }
+:root[data-theme="h"] .song-actions .btn.primary { background: #FF8FC8; color: #1A0E3A; }
+@media (max-width: 899px) {
+  .song-layout { display: flex; flex-direction: column; gap: 12px; }
+  .song-top .cover { width: 132px; height: 132px; }
+  :root[data-theme="b"] .song-top .deco { width: 180px; height: 180px; right: -50px; top: -4px; }
+}
