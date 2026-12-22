@@ -633,7 +633,7 @@
   }
 
   // ---------- 화면: 뽑기 ----------
-  let lastPick = null, lastFit = null, lastUnsung = null, pickSlide = 0;
+  let lastPick = null;
   // 최근에 뽑은 곡은 다시 안 나오게 (설정에서 끌 수 있어요)
   function freshOnly(pool, on) {
     if (!on || pool.length < 3) return pool;
@@ -641,9 +641,12 @@
     const rest = pool.filter((s) => !recent.has(s.id));
     return rest.length ? rest : pool;
   }
+  const pickSet = () => ({ genres: [], skills: [], favOnly: false, mode: 0, ...(read(KEY.pick, null) || {}) });
+  // 어디서 뽑을지(mode): 0 전체, 1 내가 잘 부르는 곡, 2 아직 안 불러 본 곡. 장르·숙련도·책갈피 조건은 그 안에서 걸러요
   function pickPool(set) {
     const f = favs();
-    return SONGS.filter((s) => (!set.genres.length || s.genre.some((g) => set.genres.includes(g)))
+    const base = set.mode === 1 ? fitPool().pool : set.mode === 2 ? unsungPool().pool : SONGS;
+    return base.filter((s) => (!set.genres.length || s.genre.some((g) => set.genres.includes(g)))
       && (!set.skills.length || set.skills.includes(mySkill(s.id)))
       && (!set.favOnly || f.has(s.id)));
   }
@@ -655,107 +658,90 @@
     const pool = SONGS.filter((s) => (fav.has(s.id) || pl.has(s.id)) && !sungIds.has(s.id));
     return { pool, fav: pool.filter((s) => fav.has(s.id)).length, pl: pool.filter((s) => pl.has(s.id)).length };
   }
-  function doPick(mode) {
-    mode = Number(mode) || 0; // 0 한 곡 뽑기, 1 맞춤 뽑기, 2 안 불러 본 곡
-    const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
-    const base = mode === 1 ? fitPool().pool : mode === 2 ? unsungPool().pool : pickPool(set);
-    if (!base.length) { toast(mode === 1 ? '아직 맞춤 곡이 없어요. 숙련도나 키를 남겨 보세요' : mode === 2 ? '담아 둔 곡을 모두 불러 봤어요. 책갈피를 더 모아 보세요' : '조건에 맞는 곡이 없어요. 조건을 줄여 보세요'); return; }
+  function doPick() {
+    const set = pickSet();
+    const base = pickPool(set);
+    if (!base.length) { toast('조건에 맞는 곡이 없어요. 조건을 바꿔 보세요'); return; }
     const pool = freshOnly(base, set.noRepeat !== false);
-    const prev = [lastPick, lastFit, lastUnsung][mode];
     let s = pool[Math.floor(Math.random() * pool.length)];
-    if (pool.length > 1 && prev && s.id === prev) s = pool[(pool.indexOf(s) + 1) % pool.length];
-    if (mode === 1) lastFit = s.id; else if (mode === 2) lastUnsung = s.id; else lastPick = s.id;
-    pickSlide = mode;
+    if (pool.length > 1 && s.id === lastPick) s = pool[(pool.indexOf(s) + 1) % pool.length];
+    lastPick = s.id;
     addHistory(s.id, 'picked');
     render();
-    const c = $(`.pick-card[data-slide="${pickSlide}"] .cover`); if (c) c.classList.add('spin');
+    const c = $('.pick-card .cover'); if (c) c.classList.add('spin');
+  }
+  const PICK_MODES = ['전체', '내가 잘 부르는 곡', '아직 안 불러 본 곡'];
+  // 지금 조건을 한 줄로: '전체', 'JPOP, 책갈피'
+  function pickCondText(set) {
+    return [set.mode ? PICK_MODES[set.mode] : '', ...set.genres, ...set.skills.map((k) => `숙련도 ${k}`), set.favOnly ? '책갈피' : ''].filter(Boolean).join(', ') || '전체';
   }
   function viewPick() {
-    const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
-    const pool = pickPool(set);
-    const fit = fitPool();
-    const m = missionState();
-    const chip = (on, attr, label, ico = '') => `<button type="button" class="chip" aria-pressed="${on}" ${attr}>${ico}${esc(label)}</button>`;
-    const result = (s, slide, again) => {
-      const memo = songMemos(s.id).find((o) => o.x.memo || o.x.feedback);
-      return `
-      <section class="card pick-card" data-slide="${slide}" aria-live="polite"><span class="deco" aria-hidden="true"></span>
-        <span class="slide-label">${['한 곡 뽑기', '맞춤 뽑기', '안 불러 본 곡'][slide]}</span>
+    const set = pickSet();
+    const count = pickPool(set).length;
+    const s = BY_ID.get(lastPick);
+    const memo = s && songMemos(s.id).find((o) => o.x.memo || o.x.feedback);
+    const card = s ? `
+      <section class="card pick-card picked" aria-live="polite"><span class="deco" aria-hidden="true"></span>
         ${coverHTML(s)}
         <h2>${esc(s.title)}${newBadge(s)}</h2>
         <span class="artist">${esc(s.artist)}</span>
         <span class="tj"><small>TJ</small>${esc(tjOf(s))}</span>
-        <span class="tags">${esc([s.genre.join(' · '), mySkill(s.id), keyText(s.id)].filter(Boolean).join('  ·  '))}</span>
         ${memo ? `<button type="button" class="memo-peek" data-memo="${esc(s.id)}"><b>${ico('memo')} 메모가 있어요</b><span>${esc(memo.x.memo || memo.x.feedback)}</span></button>` : ''}
+        <a class="pick-more" href="#/song/${esc(s.id)}">곡 자세히 보기 ›</a>
         <div class="pick-actions">
-          <button type="button" class="btn primary wide" data-act="${again}">다시 뽑기</button>
-          <button type="button" class="btn" data-queue="${esc(s.id)}">다음에 부를 곡</button>
+          <button type="button" class="btn primary" data-act="pick">다시 뽑기</button>
           <button type="button" class="btn" data-sung="${esc(s.id)}">불렀어요</button>
-          <a class="btn ghost wide" href="#/song/${esc(s.id)}" style="height:40px;font-size:14px">곡 정보 보기 ›</a>
         </div>
-      </section>`;
-    };
-    const s0 = BY_ID.get(lastPick), s1 = BY_ID.get(lastFit), s2 = BY_ID.get(lastUnsung);
-    const un = unsungPool();
-    const slide0 = s0 ? result(s0, 0, 'pick') : `
-      <section class="card pick-card" data-slide="0"><span class="deco" aria-hidden="true"></span>
-        <span class="slide-label">한 곡 뽑기</span>
-        <span class="cover" style="width:168px;height:168px;background:var(--card2);font-size:48px" aria-hidden="true">?</span>
+      </section>` : `
+      <section class="card pick-card pick-ready"><span class="deco" aria-hidden="true"></span>
         <h2>오늘 뭐 부르지?</h2>
-        <span class="artist">${pool.length.toLocaleString()}곡 중에서 하나를 골라 드려요</span>
         <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick">한 곡 뽑기</button></div>
-        <span class="swipe-hint">옆으로 넘기면 맞춤 뽑기 ›</span>
       </section>`;
-    const slide1 = s1 ? result(s1, 1, 'pick-fit') : `
-      <section class="card pick-card" data-slide="1"><span class="deco" aria-hidden="true"></span>
-        <span class="slide-label">맞춤 뽑기</span>
-        <span class="cover fit-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">${ico('mic', 'big')}</span>
-        <h2>내 목소리에 맞는 곡</h2>
-        <span class="artist">내가 편하게 부른 곡 ${fit.pool.length.toLocaleString()}곡 중에서 골라요</span>
-        <div class="fit-why"><span>숙련도 가능·도전가능 <b>${fit.why.skill}</b></span><span>키 저장 <b>${fit.why.key}</b></span><span>85점 이상 <b>${fit.why.score}</b></span></div>
-        <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick-fit" ${fit.pool.length ? '' : 'disabled'}>맞춤으로 뽑기</button></div>
-        ${fit.pool.length ? '' : '<span class="swipe-hint">곡 정보에서 숙련도나 키를 남기면 여기 모여요</span>'}
-      </section>`;
-    const slide2 = s2 ? result(s2, 2, 'pick-unsung') : `
-      <section class="card pick-card" data-slide="2"><span class="deco" aria-hidden="true"></span>
-        <span class="slide-label">안 불러 본 곡</span>
-        <span class="cover unsung-cover" style="width:168px;height:168px;font-size:56px" aria-hidden="true">${ico('disc', 'big')}</span>
-        <h2>담아만 두고 아직 안 부른 곡</h2>
-        <span class="artist">책갈피·플레이리스트에 담은 곡 중 한 번도 안 부른 ${un.pool.length.toLocaleString()}곡에서 골라요</span>
-        <div class="fit-why"><span>책갈피 <b>${un.fav}</b></span><span>플레이리스트 <b>${un.pl}</b></span></div>
-        <div class="pick-actions"><button type="button" class="btn primary wide" data-act="pick-unsung" ${un.pool.length ? '' : 'disabled'}>안 불러 본 곡 뽑기</button></div>
-        ${un.pool.length ? '' : `<span class="swipe-hint">앨범에서 ${bmIcon(false)}을 눌러 책갈피를 모으면 여기 모여요</span>`}
-      </section>`;
-    const card = `
-      <div class="pick-swipe-wrap">
-        <div class="pick-swipe" id="pickSwipe" data-start="${pickSlide}">${slide0}${slide1}${slide2}</div>
-        <div class="dots" role="tablist" aria-label="뽑기 종류"><button type="button" data-slide-to="0" aria-label="한 곡 뽑기" class="${pickSlide === 0 ? 'on' : ''}"></button><button type="button" data-slide-to="1" aria-label="맞춤 뽑기" class="${pickSlide === 1 ? 'on' : ''}"></button><button type="button" data-slide-to="2" aria-label="안 불러 본 곡 뽑기" class="${pickSlide === 2 ? 'on' : ''}"></button></div>
-      </div>`;
-    const ns = newSongs();
-    const newStrip = ns.length ? `
-      <section class="card new-strip" aria-label="신곡">
-        <div class="ns-head"><span class="section-title" style="margin:0">신곡</span><span class="muted" style="font-size:13px">넣은 지 2주 안 된 곡 ${ns.length}곡</span></div>
-        <div class="ns-row">${ns.slice(0, 12).map((x) => `<a href="#/song/${esc(x.id)}" class="ns-item">${coverHTML(x)}<span class="t">${esc(x.title)}</span><span class="a">${esc(x.artist)}</span></a>`).join('')}</div>
-      </section>` : '';
     return `
-      ${document.documentElement.dataset.photo ? `<section class="hero" aria-label="내 사진"><div class="page-head"><h1>메인</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div><a class="hero-edit" href="#/me">사진 바꾸기</a></section>` : `<div class="page-head"><h1>메인</h1><span class="sub">${pool.length.toLocaleString()}곡 후보</span></div>`}
-      <div class="pick-grid">
-        <div class="stack">${card}${newStrip}</div>
-        <div class="stack">
-          <section class="card filter-row" aria-label="뽑기 조건">
-            <span class="label">장르</span>
-            <div class="chips">${chip(!set.genres.length, 'data-pg=""', '전체')}${allGenres().map((g) => chip(set.genres.includes(g), `data-pg="${esc(g)}"`, g)).join('')}</div>
-            <span class="label">내 숙련도</span>
-            <div class="chips">${chip(!set.skills.length, 'data-ps=""', '전체')}${SKILLS.map((k) => chip(set.skills.includes(k), `data-ps="${esc(k)}"`, k)).join('')}</div>
-            <div class="chips">${chip(!!set.favOnly, 'data-pf="1"', '책갈피 곡만', bmIcon(!!set.favOnly))}${chip(set.noRepeat !== false, 'data-pr="1"', '최근 뽑은 곡 빼기', ico('repeat'))}</div>
-          </section>
-          <section class="card mission" aria-label="랜덤 미션">
-            <div class="m-text"><span>오늘의 미션 · 지금까지 ${m.done || 0}번 성공</span><strong>${esc(m.current.text)}</strong></div>
-            <button type="button" class="btn small" data-act="new-mission">바꾸기</button>
-          </section>
-          <p class="note">미션에 맞는 곡을 ‘불렀어요’로 남기면 자동으로 성공해요.</p>
-        </div>
+      ${document.documentElement.dataset.photo ? '<section class="hero" aria-label="내 사진"><div class="page-head"><h1>메인</h1></div><a class="hero-edit" href="#/me">사진 바꾸기</a></section>' : '<div class="page-head"><h1>메인</h1></div>'}
+      <div class="pick-one">
+        ${card}
+        <button type="button" class="pick-cond" data-act="pick-cond" aria-haspopup="dialog"><span class="what">${esc(pickCondText(set))}</span><span class="cnt">${count.toLocaleString()}곡에서 뽑아요</span><span class="go">바꾸기</span></button>
       </div>`;
+  }
+  // 뽑기 조건 창: 메인에 늘 펼쳐져 있던 조건을 여기로 모았어요
+  function pickSheetHTML() {
+    const set = pickSet();
+    const count = pickPool(set).length;
+    const chip = (on, attr, label) => `<button type="button" class="chip" aria-pressed="${on}" ${attr}>${esc(label)}</button>`;
+    const why = [`노래책 ${SONGS.length.toLocaleString()}곡`, `숙련도·키·점수를 남긴 ${fitPool().pool.length.toLocaleString()}곡`, `책갈피·플레이리스트에 담아만 둔 ${unsungPool().pool.length.toLocaleString()}곡`];
+    const fold = (k, label, val, body) => `<details class="fold" data-k="${k}"><summary><b>${label}</b><span>${esc(val)}</span></summary><div class="chips">${body}</div></details>`;
+    const toggle = (attr, label, on) => `<button type="button" class="fold-btn" ${attr} aria-pressed="${on}"><b>${label}</b><span>${on ? '켜짐' : '꺼짐'}</span></button>`;
+    return `<form method="dialog" class="pick-sheet"><h2 id="pickSheetTitle">어디서 뽑을까요</h2>
+      <div role="group" aria-labelledby="pickSheetTitle">${PICK_MODES.map((l, i) => `<button type="button" class="pick-opt" data-pm="${i}" aria-pressed="${set.mode === i}"><i aria-hidden="true"></i><span>${l}<small>${why[i]}</small></span></button>`).join('')}</div>
+      <div class="folds">
+        ${fold('genre', '장르', set.genres.join(', ') || '전체', chip(!set.genres.length, 'data-pg=""', '전체') + allGenres().map((g) => chip(set.genres.includes(g), `data-pg="${esc(g)}"`, g)).join(''))}
+        ${fold('skill', '내 숙련도', set.skills.join(', ') || '전체', chip(!set.skills.length, 'data-ps=""', '전체') + SKILLS.map((k) => chip(set.skills.includes(k), `data-ps="${esc(k)}"`, k)).join(''))}
+        ${toggle('data-pf="1"', '책갈피 곡만', !!set.favOnly)}
+        ${toggle('data-pr="1"', '최근 뽑은 곡 빼기', set.noRepeat !== false)}
+      </div>
+      <div class="s-actions"><button class="btn" value="close">닫기</button><button class="btn primary" value="pick" ${count ? '' : 'disabled'}>${count ? `${count.toLocaleString()}곡에서 뽑기` : '맞는 곡이 없어요'}</button></div></form>`;
+  }
+  function openPickSheet() {
+    const dlg = $('#sheet');
+    dlg.innerHTML = pickSheetHTML();
+    dlg.onclose = () => { if (dlg.returnValue === 'pick') doPick(); };
+    dlg.returnValue = ''; dlg.showModal();
+  }
+  // 조건을 누를 때마다 창 안의 숫자만 새로 그리고, 펼친 줄·스크롤·누르던 버튼은 그대로 둬요
+  function refreshPickSheet(sel) {
+    const dlg = $('#sheet');
+    if (!dlg.open || !$('.pick-sheet', dlg)) return;
+    const top = dlg.scrollTop;
+    keepFolds(dlg, () => { dlg.innerHTML = pickSheetHTML(); });
+    dlg.scrollTop = top;
+    const b = sel && $(sel, dlg); if (b) b.focus({ preventScroll: true });
+  }
+  // 접었다 펴는 줄: 다시 그려도 펼친 상태를 지켜요
+  function keepFolds(root, draw) {
+    const was = new Map([...root.querySelectorAll('details[data-k]')].map((x) => [x.dataset.k, x.open]));
+    draw();
+    root.querySelectorAll('details[data-k]').forEach((x) => { if (was.has(x.dataset.k)) x.open = was.get(x.dataset.k); });
   }
 
   // ---------- 화면: 노래책 ----------
@@ -821,6 +807,7 @@
     const sung = mine.filter((e) => e.type === 'sung');
     const scores = sung.map((e) => n[noteKey(e)]).filter((x) => x && Number.isFinite(x.score)).map((x) => x.score);
     const shiftLabel = k.shift > 0 ? '+' + k.shift : k.shift < 0 ? '−' + Math.abs(k.shift) : '0';
+    const ms = songMemos(id);
     return `
       <button type="button" class="back" data-act="back">‹ 뒤로</button>
       <div class="song-layout">
@@ -831,38 +818,32 @@
           <div class="big-tj"><small>TJ</small><span class="tj">${esc(tjOf(s))}</span></div>
         </div>
         <div class="stack">
-          <section class="card">
-            <p class="section-title">내 노래방 키</p>
-            <div class="key-ctrl">
-              <button type="button" class="btn small" data-act="key-mode">${KEY_MODES[k.mode]} 키</button>
-              <span style="flex:1"></span>
-              <button type="button" class="btn step" data-act="key-down" aria-label="키 내리기">−</button>
-              <span class="val" aria-live="polite">${shiftLabel}</span>
-              <button type="button" class="btn step" data-act="key-up" aria-label="키 올리기">+</button>
-            </div>
-          </section>
-          <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px"><p class="section-title" style="margin:0">내 숙련도</p><span class="muted" style="font-weight:500;font-size:13px">나만 보이는 값이에요</span></div>
-            <div class="chips">${SKILLS.map((v) => `<button type="button" class="chip" aria-pressed="${mySkill(id) === v}" data-skill="${esc(v)}">${v}</button>`).join('')}</div>
-          </section>
-          <section class="card">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px"><p class="section-title" style="margin:0">내 메모</p><span class="muted" style="font-weight:500;font-size:13px">${sung.length ? `${sung.length}번 부름${scores.length ? ` · 최고 ${Math.max(...scores)}점` : ''}` : '아직 안 불러 봤어요'}</span></div>
-            ${(() => { const ms = songMemos(id); return ms.length ? `<div class="memo-list">${memoListHTML(ms)}</div>` : '<p class="muted" style="margin:0;font-size:14px">‘불렀어요’를 누르고 점수나 메모를 남기면 여기에 모여요. 다음에 이 곡을 부를 때 다시 보여 드려요.</p>'; })()}
-          </section>
           <div class="song-actions">
             <button type="button" class="btn primary wide" data-sung="${esc(id)}">불렀어요</button>
-            <button type="button" class="btn" data-queue="${esc(id)}">다음에 부를 곡</button>
             <button type="button" class="btn" data-fav="${esc(id)}" aria-pressed="${f}">${bmIcon(f)}${f ? '책갈피됨' : '책갈피'}</button>
-            <button type="button" class="btn wide" style="height:44px;font-size:15px" data-pladd="${esc(id)}">+ 플레이리스트에 담기</button>
+            <button type="button" class="btn" data-queue="${esc(id)}">다음에 부를 곡</button>
           </div>
-          <section class="card">
-            <dl class="info-list" style="margin:0">
-              <div><dt>장르</dt><dd>${esc(s.genre.join(' · ') || '—')}</dd></div>
-              ${s.cover.length ? `<div><dt>커버</dt><dd>${esc(s.cover.join(', '))}</dd></div>` : ''}
-              ${s.mr ? `<div><dt>MR 번호</dt><dd>${esc(s.mr)}</dd></div>` : ''}
-              ${s.note ? `<div><dt>메모</dt><dd>${esc(s.note)}</dd></div>` : ''}
-              ${s.namuUrl && /^https:\/\//.test(s.namuUrl) ? `<div><dt>더 알아보기</dt><dd><a href="${esc(s.namuUrl)}" target="_blank" rel="noopener">나무위키 ›</a></dd></div>` : ''}
-            </dl>
+          <section class="card folds">
+            ${ms.length ? `<details class="fold" data-k="memo" open><summary><b>내 메모</b><span>${sung.length}번 부름${scores.length ? ` · 최고 ${Math.max(...scores)}점` : ''}</span></summary><div class="memo-list">${memoListHTML(ms)}</div></details>` : ''}
+            <details class="fold" data-k="key"><summary><b>내 키</b><span>${k.mode === 'basic' ? '' : KEY_MODES[k.mode] + ' '}${shiftLabel}</span></summary>
+              <div class="key-ctrl">
+                <button type="button" class="btn small" data-act="key-mode">${KEY_MODES[k.mode]} 키</button>
+                <span style="flex:1"></span>
+                <button type="button" class="btn step" data-act="key-down" aria-label="키 내리기">−</button>
+                <span class="val" aria-live="polite">${shiftLabel}</span>
+                <button type="button" class="btn step" data-act="key-up" aria-label="키 올리기">+</button>
+              </div></details>
+            <details class="fold" data-k="skill"><summary><b>내 숙련도</b><span>${esc(mySkill(id))}</span></summary>
+              <div class="chips">${SKILLS.map((v) => `<button type="button" class="chip" aria-pressed="${mySkill(id) === v}" data-skill="${esc(v)}">${v}</button>`).join('')}</div></details>
+            <button type="button" class="fold-btn go" data-pladd="${esc(id)}"><b>플레이리스트에 담기</b><span></span></button>
+            <details class="fold" data-k="info"><summary><b>곡 정보</b><span>${esc(s.genre.join(', '))}</span></summary>
+              <dl class="info-list" style="margin:0">
+                <div><dt>장르</dt><dd>${esc(s.genre.join(' · ') || '—')}</dd></div>
+                ${s.cover.length ? `<div><dt>커버</dt><dd>${esc(s.cover.join(', '))}</dd></div>` : ''}
+                ${s.mr ? `<div><dt>MR 번호</dt><dd>${esc(s.mr)}</dd></div>` : ''}
+                ${s.note ? `<div><dt>메모</dt><dd>${esc(s.note)}</dd></div>` : ''}
+                ${s.namuUrl && /^https:\/\//.test(s.namuUrl) ? `<div><dt>더 알아보기</dt><dd><a href="${esc(s.namuUrl)}" target="_blank" rel="noopener">나무위키 ›</a></dd></div>` : ''}
+              </dl></details>
           </section>
         </div>
       </div>`;
@@ -962,6 +943,7 @@
     const artists = count(sung, (e) => (BY_ID.get(e.id) || {}).artist).slice(0, 5);
     const genres = count(sung.flatMap((e) => (BY_ID.get(e.id) || { genre: [] }).genre.map((g) => ({ g }))), (o) => o.g).slice(0, 6);
     const views = Object.entries(read(KEY.monthStat + ym, {}) || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const mission = missionState();
     const m = metrics();
     const diff = sung.length - sungPrev;
     const bars = (arr) => { const max = Math.max(1, ...arr.map((a) => a[1])); return arr.map(([k, v]) => `<div class="bar-row"><span class="name">${esc(k)}</span><span class="track"><span class="fill" style="width:${Math.round(v / max * 100)}%"></span></span><span class="num">${v}</span></div>`).join(''); };
@@ -985,6 +967,10 @@
         <div class="stack">
           <section class="card"><p class="section-title">장르 그래프</p>${genres.length ? bars(genres) : '<p class="muted" style="margin:0">부른 곡이 생기면 그려져요</p>'}</section>
           <section class="card"><p class="section-title">자주 부른 가수</p>${artists.length ? bars(artists) : '<p class="muted" style="margin:0">부른 곡이 생기면 보여요</p>'}</section>
+          <section class="card mission" aria-label="랜덤 미션">
+            <div class="m-text"><span>오늘의 미션 · 지금까지 ${mission.done || 0}번 성공</span><strong>${esc(mission.current.text)}</strong><span>맞는 곡을 ‘불렀어요’로 남기면 성공해요</span></div>
+            <button type="button" class="btn small" data-act="new-mission">바꾸기</button>
+          </section>
           <section class="card">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="section-title" style="margin:0">업적</span><span class="accent" style="font-weight:700;font-size:14px">${tierOf(m)} · ${ACHIEVEMENTS.filter((a) => m[a[2]] >= a[3]).length}개 달성</span></div>
             <div class="badges">${ACHIEVEMENTS.map(([, name, k, goal]) => { const ok = m[k] >= goal; return `<span class="badge${ok ? '' : ' locked'}">${esc(name)}<span class="b-goal">${ok ? '달성' : `${Math.min(m[k], goal)}/${goal}`}</span></span>`; }).join('')}</div>
@@ -1158,6 +1144,7 @@
 
   // ---------- 화면: 패치노트 ----------
   const PATCHES = [
+    ['v0.60.0', '2026-12-22', ['메인을 한 화면으로 줄였어요. ‘한 곡 뽑기’만 크게 두고, 장르·숙련도·책갈피 조건은 아래 ‘바꾸기’를 누르면 나와요.', '옆으로 넘기던 맞춤 뽑기와 안 불러 본 곡도 ‘바꾸기’에서 골라요. 이제 장르 같은 조건과 같이 쓸 수 있어요.', '곡 화면은 ‘불렀어요’가 맨 위로 올라오고, 키·숙련도·곡 정보는 한 줄씩 접혀 있어요. 누르면 펼쳐져요.', '신곡은 앨범의 ‘신곡’에서, 오늘의 미션은 통계에서 볼 수 있어요.']],
     ['v0.58.0', '2026-12-07', ['화면에서 이모지와 느낌표를 빼고, 너무 굵던 글씨를 한 단계 가볍게 했어요.', '레코드 가게 디자인은 뽑기 카드와 결산 카드에만 색을 써서 눈이 덜 피곤해요.']],
     ['v0.57.0', '2026-12-07', ['책갈피 표시가 별(★)에서 책 모양으로 바뀌었어요. 책갈피한 곡은 색이 칠해진 책에 리본이 내려와요.']],
     ['v0.56.1', '2026-12-03', ['신곡이 많아지면 메인 화면이 휴대폰보다 옆으로 넓어지던 문제를 고쳤어요. 이제 신곡 줄만 손가락으로 옆으로 넘겨 볼 수 있어요.']],
@@ -1331,13 +1318,15 @@
     const parts = (location.hash || '#/pick').replace(/^#\/?/, '').split('/');
     return { tab: parts[0] || 'pick', arg: decodeURIComponent(parts[1] || '') };
   }
-  let lastTab = '';
+  let lastTab = '', lastDrawn = '';
   function render() {
     if (!SONGS.length) return;
     const { tab, arg } = route();
     const view = $('#view');
     const html = { pick: viewPick, book: viewBook, song: () => viewSong(arg), record: () => viewRecord(arg), playlist: () => viewPlaylist(arg), stats: viewStats, me: viewMe, suggest: viewSuggest, patch: viewPatch }[tab];
-    view.innerHTML = html ? html() : viewPick();
+    const draw = () => { view.innerHTML = html ? html() : viewPick(); };
+    if (lastDrawn === tab + '/' + arg) keepFolds(view, draw); else draw();
+    lastDrawn = tab + '/' + arg;
     const parent = { playlist: 'record', suggest: 'me', patch: 'me' };
     const active = tab === 'song' ? (lastTab || 'book') : (parent[tab] || tab);
     const rail = $('#railLists');
@@ -1345,15 +1334,6 @@
     document.querySelectorAll('.tabs a[data-tab]').forEach((a) => { const on = a.dataset.tab === active; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (tab !== 'song') lastTab = parent[tab] || tab;
     renderNextBar();
-    // 메인 카드 넘기기: 보던 카드 그대로 두고, 넘기면 점도 같이 바뀌어요
-    const sw = $('#pickSwipe');
-    if (sw) {
-      sw.scrollLeft = sw.clientWidth * pickSlide;
-      sw.addEventListener('scroll', () => {
-        const i = Math.round(sw.scrollLeft / Math.max(1, sw.clientWidth));
-        if (i !== pickSlide) { pickSlide = i; document.querySelectorAll('.dots [data-slide-to]').forEach((b) => b.classList.toggle('on', Number(b.dataset.slideTo) === i)); }
-      }, { passive: true });
-    }
   }
   let lastRouteKey = '';
   function onRoute() {
@@ -1381,16 +1361,18 @@
     if (d.design !== undefined) { write(KEY.design, d.design); applyDesign(); render(); toast(`디자인을 ‘${(DESIGNS.find((x) => x[0] === d.design) || [, ''])[1]}’(으)로 바꿨어요`); return; }
     if (d.season !== undefined) { write(KEY.season, d.season); applySeason(); render(); return; }
     if (d.fbpick) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); return; }
-    if (d.slideTo !== undefined) { const el = $('#pickSwipe'); if (el) el.scrollTo({ left: el.clientWidth * Number(d.slideTo), behavior: 'smooth' }); return; }
     if (d.memo) { ev.preventDefault(); ev.stopPropagation(); openMemoSheet(d.memo); return; }
-    if (d.pg !== undefined || d.ps !== undefined || d.pf || d.pr) {
-      const set = read(KEY.pick, null) || { genres: [], skills: [], favOnly: false };
+    if (d.pm !== undefined || d.pg !== undefined || d.ps !== undefined || d.pf || d.pr) {
+      const set = pickSet();
+      if (d.pm !== undefined) set.mode = Number(d.pm) || 0;
       const flip = (arr, v) => (v === '' ? [] : arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
       if (d.pg !== undefined) set.genres = flip(set.genres, d.pg);
       if (d.ps !== undefined) set.skills = flip(set.skills, d.ps);
       if (d.pf) set.favOnly = !set.favOnly;
-      if (d.pr) { set.noRepeat = set.noRepeat === false; toast(set.noRepeat ? '최근에 뽑은 곡은 다시 안 나와요' : '이제 최근 곡도 다시 나올 수 있어요'); }
-      write(KEY.pick, set); render(); return;
+      if (d.pr) set.noRepeat = set.noRepeat === false;
+      write(KEY.pick, set); render();
+      const at = ['pm', 'pg', 'ps', 'pf', 'pr'].find((x) => d[x] !== undefined);
+      refreshPickSheet(`[data-${at}="${CSS.escape(d[at])}"]`); return;
     }
     if (d.pladd) { ev.preventDefault(); openPlSheet(d.pladd); return; }
     if (d.plmove) { plMove(route().arg, d.song, Number(d.plmove)).catch((e) => { warn('move', e); toast('순서를 바꾸지 못했어요'); }).then(render); render(); return; }
@@ -1410,9 +1392,8 @@
     const act = d.act;
     if (!act) return;
     const { arg } = route();
-    if (act === 'pick') doPick(false);
-    else if (act === 'pick-fit') doPick(1);
-    else if (act === 'pick-unsung') doPick(2);
+    if (act === 'pick') doPick();
+    else if (act === 'pick-cond') openPickSheet();
     else if (act === 'new-mission') { const m = missionState(); m.current = makeMission(); write(KEY.missions, m); render(); }
     else if (act === 'more') { book.limit += 120; refreshBookRows(); }
     else if (act === 'back') { if (window.history.length > 1) window.history.back(); else location.hash = '#/book'; }
