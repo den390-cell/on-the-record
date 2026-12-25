@@ -1,5 +1,5 @@
-const CACHE_NAME = 'otr-app-shell-v17';
-const APP_SHELL = ['/', '/book.css?v=0.62.0', '/app.js?v=0.62.0'];
+const CACHE_NAME = 'otr-app-shell-v18';
+const APP_SHELL = ['/', '/book.css?v=0.63.0', '/app.js?v=0.63.0'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

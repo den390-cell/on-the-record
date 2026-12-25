@@ -5,6 +5,7 @@
   'use strict';
 
   const FAV_KEY = 'heonjeokbang:favorites'; // 예전 화면과 같은 칸이라 책갈피가 이어져요
+  const SORT_KEY = 'otr:sort:v1';
   const NOTICE_KEY = 'otr:notice-hidden:v1';
   const SB_SCRIPT = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';
   const $ = (sel) => document.querySelector(sel);
@@ -31,6 +32,19 @@
   const group = (s) => /^[가-힣]/.test(s) ? 0 : /^[a-z0-9]/i.test(s) ? 1 : 2;
   let SONGS = [], BY_ID = new Map();
 
+  // ---------- 정렬 (고른 순서는 이 기기에 기억해요) ----------
+  const ko = new Intl.Collator('ko');
+  const byName = (a, b) => group(a.title) - group(b.title) || ko.compare(a.title, b.title);
+  const SORTS = {
+    name: ['이름순', byName],
+    number: ['번호순', (a, b) => (!a.tj - !b.tj) || a.tj - b.tj || byName(a, b)], // 번호 없는 곡은 맨 뒤
+    newest: ['최신순', (a, b) => b.added - a.added || byName(a, b)],
+    oldest: ['오래된 순', (a, b) => a.added - b.added || byName(a, b)]
+  };
+  let sort = read(SORT_KEY, 'name');
+  if (!Object.hasOwn(SORTS, sort)) sort = 'name';
+  const sortSongs = () => SONGS.sort(SORTS[sort][1]);
+
   async function loadSongs() {
     const res = await fetch('/api/songs', { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error('songs ' + res.status);
@@ -38,10 +52,9 @@
     SONGS = (data.songs || []).map((s) => {
       const cover = Array.isArray(s.cover) ? s.cover : [];
       const main = norm([s.title, s.artist, s.tj].join(' '));
-      return { id: String(s.id), tj: String(s.tj || ''), title: s.title || '', artist: s.artist || '', cover, genre: Array.isArray(s.genre) ? s.genre : [], img: /^https:\/\//.test(s.notionCover || '') ? s.notionCover : '', main, cho: initials(main) };
+      return { id: String(s.id), tj: String(s.tj || ''), title: s.title || '', artist: s.artist || '', cover, added: Date.parse(s.createdTime) || 0, genre: Array.isArray(s.genre) ? s.genre : [], img: /^https:\/\//.test(s.notionCover || '') ? s.notionCover : '', main, cho: initials(main) };
     });
-    const ko = new Intl.Collator('ko');
-    SONGS.sort((a, b) => group(a.title) - group(b.title) || ko.compare(a.title, b.title));
+    sortSongs();
     BY_ID = new Map(SONGS.map((s) => [s.id, s]));
   }
 
@@ -211,7 +224,7 @@
     const names = [...chosen.genre, ...[...chosen.cover].map((c) => c + ' 커버')];
     $('#picked').hidden = !names.length;
     $('#picked p').textContent = `${names.join(', ')} ${list.length.toLocaleString('ko-KR')}곡`;
-    $('#filter').setAttribute('aria-label', names.length ? `필터, ${names.length}개 고름` : '필터');
+    $('#filter').setAttribute('aria-label', names.length ? `정렬과 필터, 필터 ${names.length}개 고름` : '정렬과 필터');
     countFavs(); drawAccount(); drawSong();
   }
   function openFilter() {
@@ -220,7 +233,7 @@
       SONGS.forEach((s) => s[k].forEach((v) => n.set(v, (n.get(v) || 0) + 1)));
       return `<fieldset><legend>${title}</legend>${[...n].sort((a, b) => b[1] - a[1]).map(([v, c]) => `<label><input type="checkbox" name="${k}" value="${esc(v)}"${chosen[k].has(v) ? ' checked' : ''}><span>${esc(v)}</span><small>${c}</small></label>`).join('')}</fieldset>`;
     };
-    $('#opts').innerHTML = group('genre', '장르') + group('cover', '커버한 사람');
+    $('#opts').innerHTML = `<fieldset><legend>정렬</legend>${Object.entries(SORTS).map(([k, [name]]) => `<label><input type="radio" name="sort" value="${k}"${k === sort ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset>` + group('genre', '장르') + group('cover', '커버한 사람');
     countFiltered();
     $('#sheet').showModal(); $('#opts').scrollTop = 0;
   }
@@ -333,8 +346,8 @@
   $('#list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.keep) keep(b.dataset.keep); else openSong(b.dataset.open); });
   $('#filter').addEventListener('click', openFilter);
   $('#unfilter').addEventListener('click', clearFilter);
-  $('#opts').addEventListener('change', (e) => { const b = e.target; if (b.checked) chosen[b.name].add(b.value); else chosen[b.name].delete(b.value); countFiltered(); });
-  $('#reset').addEventListener('click', () => { chosen.genre.clear(); chosen.cover.clear(); document.querySelectorAll('#opts input').forEach((b) => { b.checked = false; }); countFiltered(); });
+  $('#opts').addEventListener('change', (e) => { const b = e.target; if (b.name === 'sort') { sort = b.value; write(SORT_KEY, sort); sortSongs(); return; } if (b.checked) chosen[b.name].add(b.value); else chosen[b.name].delete(b.value); countFiltered(); });
+  $('#reset').addEventListener('click', () => { chosen.genre.clear(); chosen.cover.clear(); document.querySelectorAll('#opts [type=checkbox]').forEach((b) => { b.checked = false; }); countFiltered(); });
   $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   $('#sheet').addEventListener('close', () => { draw(); window.scrollTo(0, 0); });
   $('#account').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'login') signIn(); else signOut(); });
