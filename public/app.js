@@ -1,5 +1,5 @@
 /* 온더레 — 번호만 보는 노래책
- * 하는 일은 넷: 찾기, 번호 크게 보기, 책갈피, 아무거나 한 곡.
+ * 하는 일은 넷: 찾기(필터 포함), 번호 크게 보기, 책갈피, 아무거나 한 곡.
  * 예전 화면이 남긴 기록(부른 곡·메모·숙련도·플레이리스트 등)은 기기와 계정에 그대로 두고 건드리지 않아요. */
 (() => {
   'use strict';
@@ -38,12 +38,24 @@
     SONGS = (data.songs || []).map((s) => {
       const cover = Array.isArray(s.cover) ? s.cover : [];
       const main = norm([s.title, s.artist, s.tj].join(' '));
-      return { id: String(s.id), tj: String(s.tj || ''), title: s.title || '', artist: s.artist || '', cover, main, cho: initials(main) };
+      return { id: String(s.id), tj: String(s.tj || ''), title: s.title || '', artist: s.artist || '', cover, genre: Array.isArray(s.genre) ? s.genre : [], img: /^https:\/\//.test(s.notionCover || '') ? s.notionCover : '', main, cho: initials(main) };
     });
     const ko = new Intl.Collator('ko');
     SONGS.sort((a, b) => group(a.title) - group(b.title) || ko.compare(a.title, b.title));
     BY_ID = new Map(SONGS.map((s) => [s.id, s]));
   }
+
+  // ---------- 곡 사진 ----------
+  // 목록에는 작은 사진을 받아서 가볍게 해요 (애플 뮤직 사진만 크기를 고를 수 있어요)
+  const small = (u) => /mzstatic\.com\//.test(u) ? u.replace(/\/\d+x\d+bb\.(\w+)$/, '/120x120bb.$1') : u;
+  const thumb = (s) => `<span class="thumb" aria-hidden="true">${esc([...s.title.trim()][0] || '')}${s.img ? `<img src="${esc(small(s.img))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+  // 사진을 못 받으면 빼요. 목록은 첫 글자, 번호 화면은 번호만 남아요
+  document.addEventListener('error', (e) => {
+    const im = e.target;
+    if (im.tagName !== 'IMG') return;
+    if (im.closest('.pic')) { $('#pic').hidden = true; $('#show').classList.remove('has-pic'); }
+    if (im.closest('.pic, .thumb')) im.remove();
+  }, true);
 
   // ---------- 책갈피 ----------
   const favs = () => new Set((read(FAV_KEY, []) || []).map(String));
@@ -173,12 +185,15 @@
 
   // ---------- 목록 ----------
   let onlyFav = false, current = null, opener = null;
+  const chosen = { genre: new Set(), cover: new Set() }; // 고른 필터. 같은 묶음끼리는 '하나라도', 두 묶음은 '둘 다'
+  const fits = (s) => ['genre', 'cover'].every((k) => !chosen[k].size || s[k].some((v) => chosen[k].has(v)));
+  const filtered = () => chosen.genre.size + chosen.cover.size;
   function hits() {
     const raw = $('#q').value.replace(/\s/g, ''), cho = /^[ㄱ-ㅎ]+$/.test(raw), q = cho ? raw : norm(raw);
-    const f = favs();
-    const out = [];
+    const f = favs(), out = [];
     SONGS.forEach((s) => {
       if (onlyFav && !f.has(s.id)) return;
+      if (!fits(s)) return;
       if (!q || (cho ? s.cho : s.main).includes(q)) { out.push([s, '']); return; }
       const by = s.cover.find((c) => (cho ? initials(norm(c)) : norm(c)).includes(q)); // 커버한 사람 이름으로도 찾아요
       if (by) out.push([s, by]);
@@ -190,11 +205,27 @@
     $('#tabAll').setAttribute('aria-pressed', !onlyFav); $('#tabFav').setAttribute('aria-pressed', onlyFav);
     $('#tabAll span').textContent = SONGS.length.toLocaleString('ko-KR');
     $('#clear').hidden = !q;
-    $('#list').innerHTML = list.map(([s, by]) => `<li><button type="button" class="song" data-open="${esc(s.id)}"><span class="no${s.tj ? '' : ' none'}">${s.tj ? esc(s.tj) : '번호 없음'}</span><span><b>${esc(s.title)}</b><small>${esc(s.artist)}${by ? ` (${esc(by)} 커버)` : ''}</small></span></button><button type="button" class="keep" data-keep="${esc(s.id)}" aria-label="${esc(s.title)} 책갈피" aria-pressed="${f.has(s.id)}">${bmIcon(f.has(s.id))}</button></li>`).join('');
+    $('#list').innerHTML = list.map(([s, by]) => `<li><button type="button" class="song" data-open="${esc(s.id)}"><span class="no${s.tj ? '' : ' none'}">${s.tj ? esc(s.tj) : '번호 없음'}</span>${thumb(s)}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}${by ? ` (${esc(by)} 커버)` : ''}</small></span></button><button type="button" class="keep" data-keep="${esc(s.id)}" aria-label="${esc(s.title)} 책갈피" aria-pressed="${f.has(s.id)}">${bmIcon(f.has(s.id))}</button></li>`).join('');
     $('#empty').hidden = list.length > 0;
-    $('#empty').textContent = onlyFav && !q ? '목록에서 책 모양을 누르면 여기에 모여요.' : '찾는 곡이 없어요. 가수 이름이나 번호로도 찾아보세요.';
+    $('#empty').textContent = onlyFav && !q && !filtered() ? '목록에서 책 모양을 누르면 여기에 모여요.' : filtered() ? '맞는 곡이 없어요. 필터를 줄여 보세요.' : '찾는 곡이 없어요. 가수 이름이나 번호로도 찾아보세요.';
+    const names = [...chosen.genre, ...[...chosen.cover].map((c) => c + ' 커버')];
+    $('#picked').hidden = !names.length;
+    $('#picked p').textContent = `${names.join(', ')} ${list.length.toLocaleString('ko-KR')}곡`;
+    $('#filter').setAttribute('aria-label', names.length ? `필터, ${names.length}개 고름` : '필터');
     countFavs(); drawAccount(); drawSong();
   }
+  function openFilter() {
+    const group = (k, title) => {
+      const n = new Map();
+      SONGS.forEach((s) => s[k].forEach((v) => n.set(v, (n.get(v) || 0) + 1)));
+      return `<fieldset><legend>${title}</legend>${[...n].sort((a, b) => b[1] - a[1]).map(([v, c]) => `<label><input type="checkbox" name="${k}" value="${esc(v)}"${chosen[k].has(v) ? ' checked' : ''}><span>${esc(v)}</span><small>${c}</small></label>`).join('')}</fieldset>`;
+    };
+    $('#opts').innerHTML = group('genre', '장르') + group('cover', '커버한 사람');
+    countFiltered();
+    $('#sheet').showModal(); $('#opts').scrollTop = 0;
+  }
+  function countFiltered() { const n = hits().length; $('#apply').textContent = n ? `${n.toLocaleString('ko-KR')}곡 보기` : '맞는 곡이 없어요'; }
+  function clearFilter() { chosen.genre.clear(); chosen.cover.clear(); draw(); window.scrollTo(0, 0); }
   function countFavs() { let n = 0; favs().forEach((id) => { if (BY_ID.has(id)) n++; }); $('#tabFav span').textContent = n; }
   function drawAccount() {
     const box = $('#account');
@@ -241,15 +272,16 @@
     const on = favs().has(s.id);
     $('#no').textContent = s.tj || 'TJ 번호가 없어요'; $('#no').classList.toggle('none', !s.tj);
     $('#title').textContent = s.title; $('#artist').textContent = s.artist;
+    const pic = $('#pic'), src = s.img;
+    if (pic.dataset.for !== s.id) { pic.dataset.for = s.id; pic.innerHTML = src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : ''; pic.hidden = !src; $('#show').classList.toggle('has-pic', !!src); }
     $('#mark').innerHTML = bmIcon(on) + (on ? '책갈피 빼기' : '책갈피');
     if (over && was) $('#show').focus({ preventScroll: true });
   }
   // 지금 보이는 목록(찾기·책갈피)에서 뽑고, 방금 나온 곡들은 잠시 빼요
   let recent = [];
   function pickAny() {
-    let pool = hits().map(([s]) => s).filter((s) => s.tj);
-    if (!pool.length) pool = SONGS.filter((s) => s.tj);
-    if (!pool.length) return;
+    const pool = hits().map(([s]) => s).filter((s) => s.tj);
+    if (!pool.length) { toast('뽑을 곡이 없어요. 찾는 말이나 필터를 지워 보세요'); return; }
     const skip = new Set(recent.slice(-Math.min(30, Math.floor(pool.length / 2))));
     if (current) skip.add(current.id);
     const rest = pool.filter((s) => !skip.has(s.id));
@@ -299,8 +331,14 @@
   $('#mark').addEventListener('click', () => { if (current) keep(current.id); });
   $('#close').addEventListener('click', closeSong);
   $('#list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.keep) keep(b.dataset.keep); else openSong(b.dataset.open); });
+  $('#filter').addEventListener('click', openFilter);
+  $('#unfilter').addEventListener('click', clearFilter);
+  $('#opts').addEventListener('change', (e) => { const b = e.target; if (b.checked) chosen[b.name].add(b.value); else chosen[b.name].delete(b.value); countFiltered(); });
+  $('#reset').addEventListener('click', () => { chosen.genre.clear(); chosen.cover.clear(); document.querySelectorAll('#opts input').forEach((b) => { b.checked = false; }); countFiltered(); });
+  $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  $('#sheet').addEventListener('close', () => { draw(); window.scrollTo(0, 0); });
   $('#account').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'login') signIn(); else signOut(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !wide.matches) closeSong(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').open && current && !wide.matches) closeSong(); });
   window.addEventListener('popstate', onUrl);
   window.addEventListener('online', () => { if (auth.user) saveFavs(); });
   wide.addEventListener('change', onUrl);
@@ -313,7 +351,7 @@
       $('#empty').textContent = '노래책을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.';
       return;
     }
-    $('#any').disabled = false;
+    $('#any').disabled = false; $('#filter').disabled = false;
     if (location.hash === '#/any') { window.history.replaceState(null, '', '/'); draw(); onUrl(); pickAny(); } else { draw(); onUrl(); }
     login.then(loadNotice);
   }
