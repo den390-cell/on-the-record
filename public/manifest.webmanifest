@@ -2,7 +2,7 @@
   "id": "/",
   "name": "온더레 On The Record",
   "short_name": "온더레",
-  "description": "노래방에서 부를 노래를 찾고, 뽑고, 기록하는 나만의 노래책",
+  "description": "노래방 TJ 번호를 바로 찾는 노래책",
   "lang": "ko-KR",
   "start_url": "/",
   "scope": "/",
@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#111113",
-  "theme_color": "#111113",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "categories": [
     "music",
     "entertainment",
@@ -41,19 +41,9 @@
   ],
   "shortcuts": [
     {
-      "name": "한 곡 뽑기",
-      "short_name": "뽑기",
-      "url": "/#/pick",
-      "icons": [
-        {
-          "src": "/icons/on-the-record-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "앨범",
-      "url": "/#/book",
+      "name": "아무거나 한 곡",
+      "short_name": "한 곡",
+      "url": "/#/any",
       "icons": [
         {
           "src": "/icons/on-the-record-192.png",

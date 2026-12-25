@@ -3,49 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111113">
-<meta name="description" content="노래방에서 부를 노래를 찾고, 뽑고, 기록하는 나만의 노래책">
-<title>On The Record</title>
+<meta name="theme-color" content="#FFFFFF">
+<meta name="description" content="노래방 TJ 번호를 바로 찾는 노래책">
+<title>온더레</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/on-the-record-180.png">
 <link rel="icon" href="/icons/on-the-record-192.png" sizes="192x192" type="image/png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="온더레">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script>
-/* 디자인(노래방 화면 a / 레코드 가게 b / 노래 일지 c)을 화면이 그려지기 전에 정해요 */
-(function () {
-  var t = 'b'; try { var v = JSON.parse(localStorage.getItem('otr:design:v1')); if (/^[a-i]$/.test(v)) t = v; } catch (e) {}
-  document.documentElement.setAttribute('data-theme', t);
-  var F = { a: 'Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700', b: 'Black+Han+Sans&family=Gothic+A1:wght@400;600;700', c: 'Gaegu:wght@400;700&family=Gowun+Dodum', d: 'Hahmlet:wght@500;700;800&family=Oswald:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700', e: 'Jua&family=Nanum+Gothic:wght@400;700;800', f: 'Gasoek+One&family=Nanum+Gothic:wght@400;700;800', g: 'Nanum+Myeongjo:wght@700;800&family=Nanum+Gothic:wght@400;700;800', h: 'Orbit&family=Nanum+Gothic:wght@400;700;800', i: 'Dongle:wght@400;700&family=Gowun+Dodum' };
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'themeFont'; l.href = 'https://fonts.googleapis.com/css2?family=' + F[t] + '&display=swap'; document.head.appendChild(l);
-  var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { a: '#0C1442', b: '#EDEEF1', c: '#EFEAFB', d: '#0B0A0A', e: '#16282B', f: '#E9ECF5', g: '#F7F7F5', h: '#120B2E', i: '#E6F2FF' }[t];
-})();
-</script>
-<link rel="stylesheet" href="/app.css?v=0.60.0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=League+Gothic&family=Noto+Sans+JP:wght@400;600&display=swap">
+<link rel="stylesheet" href="/book.css?v=0.61.0">
 </head>
 <body>
-<div class="app">
-  <nav class="tabs" aria-label="주요 메뉴">
-    <span class="logo">온더레</span>
-    <a href="#/pick" data-tab="pick">메인</a>
-    <a href="#/book" data-tab="book">앨범</a>
-    <a href="#/record" data-tab="record">메모</a>
-    <a href="#/stats" data-tab="stats">통계</a>
-    <a href="#/me" data-tab="me">설정</a>
-    <div class="rail-extra" id="railLists"></div>
-  </nav>
-  <main id="view" class="view" tabindex="-1">
-    <p class="loading">노래책을 펼치는 중…</p>
-  </main>
-  <aside id="nextBar" class="next-bar" aria-label="다음에 부를 곡" hidden></aside>
-</div>
-<dialog id="sungDialog" class="sheet" aria-labelledby="sungTitle"></dialog>
-<dialog id="sheet" class="sheet"></dialog>
-<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/app.js?v=0.60.0" defer></script>
+<main class="left" id="left">
+  <h1 class="sr">온더레 노래책</h1>
+  <div class="head">
+    <div class="find">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <input id="q" type="search" placeholder="제목, 가수, 번호" aria-label="제목, 가수, 번호로 찾기" autocomplete="off" enterkeyhint="search">
+      <button type="button" id="clear" aria-label="지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="bar">
+      <button type="button" class="tab" id="tabAll" aria-pressed="true">전체 <span></span></button>
+      <button type="button" class="tab" id="tabFav" aria-pressed="false">책갈피 <span></span></button>
+      <button type="button" id="any" disabled>아무거나 한 곡</button>
+    </div>
+  </div>
+  <div id="account" class="account" hidden></div>
+  <ul id="list"></ul>
+  <p id="empty" class="empty" role="status">노래책을 펼치는 중이에요.</p>
+</main>
+<section id="show" aria-label="고른 곡 번호" tabindex="-1" hidden>
+  <button type="button" id="close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  <div class="mid" aria-live="polite"><p class="n" id="no"></p><h2 id="title"></h2><p id="artist"></p></div>
+  <div class="foot"><button type="button" id="mark"></button><button type="button" id="again">다른 곡 뽑기</button></div>
+</section>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/app.js?v=0.61.0" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
