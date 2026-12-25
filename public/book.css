@@ -1,0 +1,90 @@
+/* 온더레 노래책 화면. 흰 목록 + 분홍 번호 화면. (곡 관리·설치 안내 화면은 app.css를 써요) */
+:root { color-scheme: light; --ink: #17181C; --mute: #666A73; --line: #E7E8EB; --pink: #F0508C; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+html.locked { overflow: hidden; }
+body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.4 'IBM Plex Sans KR', 'Noto Sans JP', sans-serif; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; touch-action: manipulation; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* 찾기 */
+.head { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--line); padding: calc(16px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left)); }
+.find { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--ink); }
+.find:focus-within { box-shadow: 0 1px 0 var(--ink); }
+.find svg { flex: none; width: 24px; height: 24px; }
+.find input { flex: 1; height: 52px; border: 0; border-radius: 0; padding: 0; outline: 0; background: none; font-size: 20px; font-weight: 600; appearance: none; -webkit-appearance: none; }
+.find input::placeholder { color: #747882; font-weight: 400; opacity: 1; }
+.find input::-webkit-search-cancel-button { display: none; }
+#clear { flex: none; width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; }
+.bar { display: flex; gap: 20px; align-items: center; height: 56px; }
+.tab { height: 44px; color: var(--mute); white-space: nowrap; }
+.tab[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+#any { margin-left: auto; height: 44px; padding: 0 14px; background: var(--pink); font-weight: 600; border-radius: 6px; white-space: nowrap; }
+#any:disabled { opacity: .5; }
+
+/* 책갈피 탭 위의 계정 줄 */
+.account { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.account p { flex: 1 0 100%; margin: 0; color: var(--mute); }
+.account button, .account a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+/* 목록 */
+#list { list-style: none; margin: 0; padding: 0 20px; }
+#list li { display: flex; align-items: center; height: 68px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 68px; }
+.song { flex: 1; display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; height: 100%; }
+.no { font: 400 34px/1 'League Gothic', 'Arial Narrow', sans-serif; }
+.no.none { font: 400 14px/1.3 'IBM Plex Sans KR', sans-serif; color: var(--mute); }
+.song b, .song small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song b { font-size: 17px; font-weight: 600; }
+.song small { font-size: 14px; color: var(--mute); }
+.keep { flex: none; width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; color: #747882; }
+.keep[aria-pressed="true"] { color: var(--ink); }
+.bm { width: 22px; height: 22px; stroke-width: 1.8; overflow: visible; }
+.bm.on .bm-body, .bm.on .bm-rib { fill: currentColor; }
+.empty { margin: 0; padding: 48px 20px; color: var(--mute); }
+.left { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+
+/* 번호 화면 */
+#show { position: fixed; inset: 0; z-index: 5; background: var(--pink); display: flex; flex-direction: column; outline: 0; overflow-y: auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+#close { align-self: flex-end; flex: none; width: 60px; height: 60px; display: grid; place-items: center; }
+#close svg { width: 28px; height: 28px; }
+.mid { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; margin: 0 20px; padding: 12px 0; container-type: inline-size; }
+.mid p { margin: 0; font-size: 17px; }
+.mid .n { font: 400 min(55cqw, 46vh)/.86 'League Gothic', 'Arial Narrow', sans-serif; white-space: nowrap; }
+.mid .n.none { font: 600 30px/1.3 'IBM Plex Sans KR', sans-serif; }
+.mid h2 { margin: 28px 0 4px; font-size: 26px; line-height: 1.25; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+.foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--ink); }
+.foot button { height: calc(76px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; font-weight: 600; }
+.foot button + button { border-left: 2px solid var(--ink); }
+@media (max-height: 480px) { .mid h2 { margin-top: 12px; } .foot button { height: calc(56px + env(safe-area-inset-bottom)); } }
+
+#toast { position: fixed; z-index: 9; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 12px 16px; background: var(--ink); color: #fff; font-size: 15px; border-radius: 6px; }
+
+/* 공지 (곡 관리에서 켰을 때만) */
+.notice-wrap { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .5); }
+.notice { width: min(400px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; background: #fff; border-radius: 6px; }
+.notice img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.notice-body { padding: 24px 20px; }
+.notice h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; }
+.notice p { margin: 8px 0 0; white-space: pre-line; }
+.notice .ad { margin: 0 0 4px; font-size: 14px; color: var(--mute); }
+.notice a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--ink); font-weight: 600; text-underline-offset: 4px; }
+.notice-foot { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.notice-foot button { height: 52px; text-align: center; }
+.notice-foot button + button { border-left: 1px solid var(--line); font-weight: 600; }
+
+/* PC: 왼쪽 목록, 오른쪽 번호 */
+@media (min-width: 860px) {
+  body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .left { width: 100%; max-width: 720px; justify-self: end; }
+  .head { padding: 20px 32px 0; }
+  .account, .empty { padding-left: 32px; padding-right: 32px; }
+  #list { padding: 0 32px; }
+  #show { position: sticky; top: 0; height: 100vh; height: 100dvh; }
+  #close { visibility: hidden; }
+  .mid { margin: 0 48px; }
+  .mid h2 { font-size: 34px; }
+}
