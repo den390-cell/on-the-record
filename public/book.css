@@ -20,11 +20,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .find input::placeholder { color: #747882; font-weight: 400; opacity: 1; }
 .find input::-webkit-search-cancel-button { display: none; }
 #clear { flex: none; width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; }
+#filter { flex: none; height: 44px; display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+#clear:not([hidden]) + #filter { margin-left: 4px; }
+#filter svg { width: 22px; height: 22px; }
 .bar { display: flex; gap: 20px; align-items: center; height: 56px; }
 .tab { height: 44px; color: var(--mute); white-space: nowrap; }
 .tab[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 #any { margin-left: auto; height: 44px; padding: 0 14px; background: var(--pink); font-weight: 600; border-radius: 6px; white-space: nowrap; }
 #any:disabled { opacity: .5; }
+
+/* 걸어 둔 필터 */
+.picked { display: flex; align-items: center; gap: 16px; padding: 4px 20px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.picked p { flex: 1; margin: 0; }
+.picked button { flex: none; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
 /* 책갈피 탭 위의 계정 줄 */
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 15px; }
@@ -33,9 +41,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* 목록 */
 #list { list-style: none; margin: 0; padding: 0 20px; }
-#list li { display: flex; align-items: center; height: 68px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 68px; }
-.song { flex: 1; display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; height: 100%; }
+#list li { display: flex; align-items: center; height: 72px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 72px; }
+.song { flex: 1; display: grid; grid-template-columns: 66px 52px minmax(0, 1fr); column-gap: 12px; align-items: center; height: 100%; }
 .no { font: 400 34px/1 'League Gothic', 'Arial Narrow', sans-serif; }
+.thumb { width: 52px; height: 52px; display: grid; place-items: center; background: #EDEEF0; color: var(--mute); font-size: 20px; overflow: hidden; position: relative; }
+.thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .no.none { font: 400 14px/1.3 'IBM Plex Sans KR', sans-serif; color: var(--mute); }
 .song b, .song small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song b { font-size: 17px; font-weight: 600; }
@@ -49,6 +59,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* 번호 화면 */
 #show { position: fixed; inset: 0; z-index: 5; background: var(--pink); display: flex; flex-direction: column; outline: 0; overflow-y: auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.pic { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic:not([hidden]) + .mid { flex: none; padding: 24px 0; }
+.pic:not([hidden]) + .mid h2 { margin-top: 20px; }
+#show.has-pic #close { position: absolute; top: env(safe-area-inset-top); right: env(safe-area-inset-right); background: var(--pink); z-index: 1; }
 #close { align-self: flex-end; flex: none; width: 60px; height: 60px; display: grid; place-items: center; }
 #close svg { width: 28px; height: 28px; }
 .mid { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; margin: 0 20px; padding: 12px 0; container-type: inline-size; }
@@ -59,7 +74,23 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--ink); }
 .foot button { height: calc(76px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; font-weight: 600; }
 .foot button + button { border-left: 2px solid var(--ink); }
-@media (max-height: 480px) { .mid h2 { margin-top: 12px; } .foot button { height: calc(56px + env(safe-area-inset-bottom)); } }
+@media (max-height: 480px) { .pic { display: none; } .pic:not([hidden]) + .mid { flex: 1 0 auto; }  .mid h2 { margin-top: 12px; } .foot button { height: calc(56px + env(safe-area-inset-bottom)); } }
+
+/* 필터 창 */
+#sheet { width: 100%; max-width: 560px; max-height: min(88dvh, 760px); margin: auto auto 0; padding: 0; border: 0; background: #fff; color: var(--ink); overflow: hidden; }
+#sheet::backdrop { background: rgba(0, 0, 0, .5); }
+#sheet form { display: flex; flex-direction: column; max-height: inherit; }
+.opts { overflow-y: auto; padding: 24px 20px 16px; }
+.opts fieldset { border: 0; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.opts fieldset:last-child { margin-bottom: 0; }
+.opts legend { padding: 0; margin-bottom: 4px; font-size: 20px; font-weight: 600; }
+.opts label { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.opts label span { flex: 1; }
+.opts label small { font-size: 14px; color: var(--mute); }
+.opts input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+#sheet .foot { border-top: 2px solid var(--ink); }
+#sheet .foot button { height: calc(64px + env(safe-area-inset-bottom)); }
+#apply { background: var(--pink); }
 
 #toast { position: fixed; z-index: 9; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 12px 16px; background: var(--ink); color: #fff; font-size: 15px; border-radius: 6px; }
 
@@ -81,10 +112,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .left { width: 100%; max-width: 720px; justify-self: end; }
   .head { padding: 20px 32px 0; }
-  .account, .empty { padding-left: 32px; padding-right: 32px; }
+  #sheet { margin: auto; }
+  .account, .empty, .picked { padding-left: 32px; padding-right: 32px; }
   #list { padding: 0 32px; }
   #show { position: sticky; top: 0; height: 100vh; height: 100dvh; }
   #close { visibility: hidden; }
   .mid { margin: 0 48px; }
+  .pic { margin: 48px 48px 0; }
+  .pic img { width: auto; max-width: 100%; aspect-ratio: 1; }
   .mid h2 { font-size: 34px; }
 }

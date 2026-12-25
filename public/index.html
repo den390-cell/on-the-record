@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=League+Gothic&family=Noto+Sans+JP:wght@400;600&display=swap">
-<link rel="stylesheet" href="/book.css?v=0.61.0">
+<link rel="stylesheet" href="/book.css?v=0.62.0">
 </head>
 <body>
 <main class="left" id="left">
@@ -25,6 +25,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
       <input id="q" type="search" placeholder="제목, 가수, 번호" aria-label="제목, 가수, 번호로 찾기" autocomplete="off" enterkeyhint="search">
       <button type="button" id="clear" aria-label="지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button type="button" id="filter" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span>필터</span></button>
     </div>
     <div class="bar">
       <button type="button" class="tab" id="tabAll" aria-pressed="true">전체 <span></span></button>
@@ -32,17 +33,25 @@
       <button type="button" id="any" disabled>아무거나 한 곡</button>
     </div>
   </div>
+  <div id="picked" class="picked" hidden><p></p><button type="button" id="unfilter">필터 지우기</button></div>
   <div id="account" class="account" hidden></div>
   <ul id="list"></ul>
   <p id="empty" class="empty" role="status">노래책을 펼치는 중이에요.</p>
 </main>
 <section id="show" aria-label="고른 곡 번호" tabindex="-1" hidden>
   <button type="button" id="close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  <div class="pic" id="pic" hidden></div>
   <div class="mid" aria-live="polite"><p class="n" id="no"></p><h2 id="title"></h2><p id="artist"></p></div>
   <div class="foot"><button type="button" id="mark"></button><button type="button" id="again">다른 곡 뽑기</button></div>
 </section>
+<dialog id="sheet" aria-label="필터">
+  <form method="dialog">
+    <div class="opts" id="opts"></div>
+    <div class="foot"><button type="button" id="reset">모두 지우기</button><button id="apply"></button></div>
+  </form>
+</dialog>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/app.js?v=0.61.0" defer></script>
+<script src="/app.js?v=0.62.0" defer></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
