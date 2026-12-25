@@ -38,8 +38,7 @@
   const SORTS = {
     name: ['이름순', byName],
     number: ['번호순', (a, b) => (!a.tj - !b.tj) || a.tj - b.tj || byName(a, b)], // 번호 없는 곡은 맨 뒤
-    newest: ['최신순', (a, b) => b.added - a.added || byName(a, b)],
-    oldest: ['오래된 순', (a, b) => a.added - b.added || byName(a, b)]
+    newest: ['최신순', (a, b) => b.added - a.added || byName(a, b)]
   };
   let sort = read(SORT_KEY, 'name');
   if (!Object.hasOwn(SORTS, sort)) sort = 'name';
@@ -233,7 +232,7 @@
       SONGS.forEach((s) => s[k].forEach((v) => n.set(v, (n.get(v) || 0) + 1)));
       return `<fieldset><legend>${title}</legend>${[...n].sort((a, b) => b[1] - a[1]).map(([v, c]) => `<label><input type="checkbox" name="${k}" value="${esc(v)}"${chosen[k].has(v) ? ' checked' : ''}><span>${esc(v)}</span><small>${c}</small></label>`).join('')}</fieldset>`;
     };
-    $('#opts').innerHTML = `<fieldset><legend>정렬</legend>${Object.entries(SORTS).map(([k, [name]]) => `<label><input type="radio" name="sort" value="${k}"${k === sort ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset>` + group('genre', '장르') + group('cover', '커버한 사람');
+    $('#opts').innerHTML = `<fieldset class="sorts"><legend>정렬</legend>${Object.entries(SORTS).map(([k, [name]]) => `<label><input type="radio" name="sort" value="${k}"${k === sort ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset>` + group('genre', '장르') + `<details${chosen.cover.size ? ' open' : ''}><summary>커버한 사람</summary>${group('cover', '커버한 사람')}</details>`;
     countFiltered();
     $('#sheet').showModal(); $('#opts').scrollTop = 0;
   }

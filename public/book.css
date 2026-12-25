@@ -42,9 +42,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 /* 목록 */
 #list { list-style: none; margin: 0; padding: 0 20px; }
 #list li { display: flex; align-items: center; height: 72px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 72px; }
-.song { flex: 1; display: grid; grid-template-columns: 66px 52px minmax(0, 1fr); column-gap: 12px; align-items: center; height: 100%; }
+.song { flex: 1; display: grid; grid-template-columns: 66px 44px minmax(0, 1fr); column-gap: 12px; align-items: center; height: 100%; }
 .no { font: 400 34px/1 'League Gothic', 'Arial Narrow', sans-serif; }
-.thumb { width: 52px; height: 52px; display: grid; place-items: center; background: #EDEEF0; color: var(--mute); font-size: 20px; overflow: hidden; position: relative; }
+.thumb { width: 44px; height: 44px; display: grid; place-items: center; background: #EDEEF0; color: var(--mute); font-size: 20px; overflow: hidden; position: relative; }
 .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .no.none { font: 400 14px/1.3 'IBM Plex Sans KR', sans-serif; color: var(--mute); }
 .song b, .song small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -86,6 +86,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .opts fieldset { border: 0; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
 .opts fieldset:last-child { margin-bottom: 0; }
 .opts legend { padding: 0; margin-bottom: 4px; font-size: 20px; font-weight: 600; }
+.opts .sorts { grid-template-columns: repeat(3, 1fr); column-gap: 12px; }
+.opts .sorts label { border-bottom: 0; }
+.opts details { border-top: 1px solid var(--line); }
+.opts summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; font-size: 20px; font-weight: 600; cursor: pointer; list-style: none; }
+.opts summary::-webkit-details-marker { display: none; }
+.opts summary::after { content: ''; width: 9px; height: 9px; margin: 0 5px 5px 0; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.opts details[open] summary::after { margin: 5px 5px 0 0; transform: rotate(225deg); }
+.opts details legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .opts label { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .opts label span { flex: 1; }
 .opts label small { font-size: 14px; color: var(--mute); }
